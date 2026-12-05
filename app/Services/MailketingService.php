@@ -616,6 +616,7 @@ class MailketingService
         $orderUrl = route('order.show', ['invoice' => $transaction->invoice_number]);
 
         $bibDisplay = $participant->bib_number ?: 'MENYUSUL (RPC)';
+        $jerseyLabel = $participant->jerseySize ? "{$participant->jerseySize->size_code} ({$participant->jersey_type_label})" : 'Tanpa Jersey';
 
         return "<!DOCTYPE html>
 <html lang=\"id\">
@@ -673,7 +674,7 @@ class MailketingService
                                     </tr>
                                     <tr>
                                         <td style=\"color:#64748b;\">Ukuran Jersey</td>
-                                        <td>: <strong style=\"color:#ea580c;\">{$participant->jerseySize->size_code} ({$participant->jersey_type_label})</strong></td>
+                                        <td>: <strong style=\"color:#ea580c;\">{$jerseyLabel}</strong></td>
                                     </tr>
                                     <tr>
                                         <td style=\"color:#64748b;\">Golongan Darah</td>

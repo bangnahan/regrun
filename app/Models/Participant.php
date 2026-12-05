@@ -90,6 +90,7 @@ class Participant extends Model
         return match ($this->jersey_type) {
             'long' => 'Lengan Panjang',
             'singlet' => 'Singlet',
+            'none' => 'Tanpa Jersey',
             default => 'Lengan Pendek',
         };
     }

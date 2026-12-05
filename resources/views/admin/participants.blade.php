@@ -177,20 +177,26 @@
                                 <div class="text-[10px] text-slate-400">{{ $p->transaction->event->title ?? '' }}</div>
                             </td>
                             <td class="p-4 text-center">
-                                <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-extrabold text-xs">
-                                    {{ $p->jerseySize->size_code }}
-                                </span>
-                                @if($p->jersey_type === 'long')
-                                    <span class="block mt-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
-                                        👔 Lengan Panjang
+                                @if($p->jerseySize)
+                                    <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-extrabold text-xs">
+                                        {{ $p->jerseySize->size_code }}
                                     </span>
-                                @elseif($p->jersey_type === 'singlet')
-                                    <span class="block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-900 border border-sky-300 whitespace-nowrap">
-                                        🎽 Singlet
-                                    </span>
+                                    @if($p->jersey_type === 'long')
+                                        <span class="block mt-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
+                                            👔 Lengan Panjang
+                                        </span>
+                                    @elseif($p->jersey_type === 'singlet')
+                                        <span class="block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-900 border border-sky-300 whitespace-nowrap">
+                                            🎽 Singlet
+                                        </span>
+                                    @else
+                                        <span class="block mt-0.5 text-[10px] text-slate-500 font-medium">
+                                            👕 Pendek
+                                        </span>
+                                    @endif
                                 @else
-                                    <span class="block mt-0.5 text-[10px] text-slate-500 font-medium">
-                                        👕 Pendek
+                                    <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-500 font-semibold text-[11px]">
+                                        Tanpa Jersey
                                     </span>
                                 @endif
 

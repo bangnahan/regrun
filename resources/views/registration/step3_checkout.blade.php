@@ -2,15 +2,16 @@
 
 @section('content')
 @php
-    $defaultChannel = collect($paymentChannels)->firstWhere('code', 'QRIS2') 
+    $isFreeOrder = ($subtotal <= 0);
+    $defaultChannel = $isFreeOrder ? null : (collect($paymentChannels)->firstWhere('code', 'QRIS2') 
         ?? collect($paymentChannels)->firstWhere('code', 'QRIS') 
-        ?? ($paymentChannels[0] ?? null);
-    $defaultMethod = $defaultChannel['code'] ?? 'QRIS2';
-    $defaultFlat = (float)($defaultChannel['fee_customer']['flat'] ?? $defaultChannel['total_fee']['flat'] ?? 750);
-    $defaultPercent = (float)($defaultChannel['fee_customer']['percent'] ?? $defaultChannel['total_fee']['percent'] ?? 0.7);
-    $defaultFee = round($defaultFlat + ($subtotal * ($defaultPercent / 100)));
+        ?? ($paymentChannels[0] ?? null));
+    $defaultMethod = $isFreeOrder ? 'FREE' : ($defaultChannel['code'] ?? 'QRIS2');
+    $defaultFlat = $isFreeOrder ? 0 : (float)($defaultChannel['fee_customer']['flat'] ?? $defaultChannel['total_fee']['flat'] ?? 750);
+    $defaultPercent = $isFreeOrder ? 0 : (float)($defaultChannel['fee_customer']['percent'] ?? $defaultChannel['total_fee']['percent'] ?? 0.7);
+    $defaultFee = $isFreeOrder ? 0 : round($defaultFlat + ($subtotal * ($defaultPercent / 100)));
     $defaultIcon = $defaultChannel['icon_url'] ?? '';
-    $defaultName = $defaultChannel['name'] ?? 'QRIS';
+    $defaultName = $isFreeOrder ? 'Gratis (Tanpa Pembayaran)' : ($defaultChannel['name'] ?? 'QRIS');
 @endphp
 
 <div x-data="{
@@ -153,6 +154,22 @@
                     </div>
                 </div>
 
+                @if($isFreeOrder)
+                    <input type="hidden" name="payment_method" value="FREE">
+                    <div class="bg-emerald-50 rounded-2xl p-6 border border-emerald-200 shadow-sm">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">
+                                🎉
+                            </div>
+                            <div>
+                                <h3 class="font-extrabold text-emerald-950 text-base">Pendaftaran Event Gratis (Rp 0)</h3>
+                                <p class="text-xs text-emerald-800 mt-1 leading-relaxed">
+                                    Total tagihan Anda adalah <strong>Rp 0</strong>. Tidak perlu melakukan pembayaran melalui Tripay. Klik tombol <strong>Selesaikan Pendaftaran Gratis</strong> untuk langsung mendapatkan E-Ticket &amp; QR Code Anda.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                @else
                 <!-- Dropdown Pemilihan Metode Pembayaran Tripay -->
                 <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
                     <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
@@ -258,6 +275,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
 
                 <!-- Terms & Conditions -->
                 <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
@@ -307,26 +325,34 @@
                             <span>+Rp {{ number_format($jerseySurchargeTotal, 0, ',', '.') }}</span>
                         </div>
                     @endif
-                    <div class="flex items-center justify-between text-slate-600">
-                        <span>Biaya Layanan Gateway (Tripay)</span>
-                        <span class="font-semibold text-orange-600" x-text="formatRupiah(selectedFee)"></span>
-                    </div>
+                    @if(!$isFreeOrder)
+                        <div class="flex items-center justify-between text-slate-600">
+                            <span>Biaya Layanan Gateway (Tripay)</span>
+                            <span class="font-semibold text-orange-600" x-text="formatRupiah(selectedFee)"></span>
+                        </div>
+                    @endif
                     <div class="flex items-center justify-between text-base font-extrabold text-slate-900 pt-3 border-t border-slate-200">
                         <span>Total Tagihan</span>
-                        <span class="text-orange-600 text-lg font-black" x-text="formatRupiah(subtotal + selectedFee)"></span>
+                        @if($isFreeOrder)
+                            <span class="text-emerald-600 text-lg font-black">Rp 0 (GRATIS)</span>
+                        @else
+                            <span class="text-orange-600 text-lg font-black" x-text="formatRupiah(subtotal + selectedFee)"></span>
+                        @endif
                     </div>
                 </div>
 
                 <!-- Submit Button -->
-                <button type="submit" class="w-full mt-6 py-3.5 px-6 rounded-xl bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white font-extrabold text-sm shadow-xl shadow-orange-600/30 transition flex items-center justify-center gap-2 group">
-                    <span>Lanjut Pembayaran Tripay</span>
+                <button type="submit" class="w-full mt-6 py-3.5 px-6 rounded-xl {{ $isFreeOrder ? 'bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 shadow-emerald-600/30' : 'bg-orange-600 hover:bg-orange-500 active:bg-orange-700 shadow-orange-600/30' }} text-white font-extrabold text-sm shadow-xl transition flex items-center justify-center gap-2 group">
+                    <span>{{ $isFreeOrder ? 'Selesaikan Pendaftaran Gratis' : 'Lanjut Pembayaran Tripay' }}</span>
                     <span class="group-hover:translate-x-1 transition-transform">&rarr;</span>
                 </button>
 
-                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] text-slate-400">
-                    <span>🔒</span>
-                    <span>Terenkripsi SSL 256-bit via Tripay Payment Gateway</span>
-                </div>
+                @if(!$isFreeOrder)
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] text-slate-400">
+                        <span>🔒</span>
+                        <span>Terenkripsi SSL 256-bit via Tripay Payment Gateway</span>
+                    </div>
+                @endif
             </div>
         </div>
     </form>

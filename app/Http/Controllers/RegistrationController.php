@@ -10,6 +10,7 @@ use App\Models\TicketCategory;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
 use App\Services\MailketingService;
+use App\Services\MetaCapiService;
 use App\Services\TripayService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,10 +23,13 @@ class RegistrationController extends Controller
 
     protected MailketingService $mailketingService;
 
-    public function __construct(TripayService $tripayService, MailketingService $mailketingService)
+    protected MetaCapiService $metaCapiService;
+
+    public function __construct(TripayService $tripayService, MailketingService $mailketingService, MetaCapiService $metaCapiService)
     {
         $this->tripayService = $tripayService;
         $this->mailketingService = $mailketingService;
+        $this->metaCapiService = $metaCapiService;
     }
 
     /**
@@ -181,6 +185,8 @@ class RegistrationController extends Controller
 
         $event = Event::findOrFail($eventId);
 
+        $hasJersey = (bool) ($event->allow_jersey_options ?? true);
+
         // Support GET method (page refresh, back button, or direct return)
         if ($request->isMethod('get')) {
             $participantsData = session('registration_participants');
@@ -192,9 +198,11 @@ class RegistrationController extends Controller
             // Calculate totals
             $longSleevePrice = (float) ($event->long_sleeve_price ?? 20000);
             $jerseySurchargeTotal = 0;
-            foreach ($participantsData as $p) {
-                if (($p['jersey_type'] ?? 'short') === 'long') {
-                    $jerseySurchargeTotal += $longSleevePrice;
+            if ($hasJersey && ($event->allow_long_sleeve ?? true)) {
+                foreach ($participantsData as $p) {
+                    if (($p['jersey_type'] ?? 'short') === 'long') {
+                        $jerseySurchargeTotal += $longSleevePrice;
+                    }
                 }
             }
 
@@ -204,8 +212,8 @@ class RegistrationController extends Controller
             }
             $subtotal = $ticketsSubtotal + $jerseySurchargeTotal;
 
-            // Get Tripay payment channels
-            $paymentChannels = $this->tripayService->getPaymentChannels();
+            // Get Tripay payment channels only if payment is required
+            $paymentChannels = $subtotal > 0 ? $this->tripayService->getPaymentChannels() : [];
 
             return view('registration.step3_checkout', compact('event', 'selectedTickets', 'participantsData', 'ticketsSubtotal', 'jerseySurchargeTotal', 'subtotal', 'paymentChannels'));
         }
@@ -235,8 +243,8 @@ class RegistrationController extends Controller
             'participants.*.date_of_birth' => 'required|date',
             'participants.*.phone_number' => 'required|string|max:30',
             'participants.*.email' => 'required|email|max:150',
-            'participants.*.jersey_size_id' => 'required|exists:jersey_sizes,id',
-            'participants.*.jersey_type' => 'nullable|in:short,long,singlet',
+            'participants.*.jersey_size_id' => $hasJersey ? 'required|exists:jersey_sizes,id' : 'nullable|exists:jersey_sizes,id',
+            'participants.*.jersey_type' => 'nullable|in:short,long,singlet,none',
             'participants.*.blood_type' => 'required|string',
             'participants.*.bib_name' => 'required|string|max:12',
             'participants.*.emergency_contact_name' => 'required|string|max:100',
@@ -269,9 +277,11 @@ class RegistrationController extends Controller
         // Calculate totals
         $longSleevePrice = (float) ($event->long_sleeve_price ?? 20000);
         $jerseySurchargeTotal = 0;
-        foreach ($participantsData as $p) {
-            if (($p['jersey_type'] ?? 'short') === 'long') {
-                $jerseySurchargeTotal += $longSleevePrice;
+        if ($hasJersey && ($event->allow_long_sleeve ?? true)) {
+            foreach ($participantsData as $p) {
+                if (($p['jersey_type'] ?? 'short') === 'long') {
+                    $jerseySurchargeTotal += $longSleevePrice;
+                }
             }
         }
 
@@ -281,8 +291,8 @@ class RegistrationController extends Controller
         }
         $subtotal = $ticketsSubtotal + $jerseySurchargeTotal;
 
-        // Get Tripay payment channels
-        $paymentChannels = $this->tripayService->getPaymentChannels();
+        // Get Tripay payment channels only if payment is required
+        $paymentChannels = $subtotal > 0 ? $this->tripayService->getPaymentChannels() : [];
 
         return view('registration.step3_checkout', compact('event', 'selectedTickets', 'participantsData', 'ticketsSubtotal', 'jerseySurchargeTotal', 'subtotal', 'paymentChannels'));
     }
@@ -296,7 +306,7 @@ class RegistrationController extends Controller
             'buyer_name' => 'required|string|max:120',
             'buyer_email' => 'required|email|max:150',
             'buyer_phone' => 'required|string|max:30',
-            'payment_method' => 'required|string',
+            'payment_method' => 'nullable|string',
             'agree_terms' => 'accepted',
         ]);
 
@@ -309,13 +319,26 @@ class RegistrationController extends Controller
         }
 
         $event = Event::findOrFail($eventId);
+        $hasJersey = (bool) ($event->allow_jersey_options ?? true);
 
         // Execute in database transaction with pessimistic locking
         try {
-            $transaction = DB::transaction(function () use ($event, $selectedTickets, $participantsData, $request) {
+            $transaction = DB::transaction(function () use ($event, $selectedTickets, $participantsData, $request, $hasJersey) {
                 $subtotal = 0;
 
+                // Pre-calculate ticket subtotal and jersey surcharge to check if order is free (Rp 0)
+                $longSleevePrice = (float) ($event->long_sleeve_price ?? 20000);
+                $jerseySurchargeTotal = 0;
+                if ($hasJersey && ($event->allow_long_sleeve ?? true)) {
+                    foreach ($participantsData as $p) {
+                        if (($p['jersey_type'] ?? 'short') === 'long') {
+                            $jerseySurchargeTotal += $longSleevePrice;
+                        }
+                    }
+                }
+
                 // 1. Lock categories and check quota
+                $lockedCategories = [];
                 foreach ($selectedTickets as $item) {
                     $catId = $item['category_id'] ?? (is_array($item['category']) ? ($item['category']['id'] ?? null) : ($item['category']->id ?? null));
                     $category = TicketCategory::where('id', $catId)
@@ -327,23 +350,27 @@ class RegistrationController extends Controller
                         throw new \Exception("Maaf, kuota untuk tiket {$category->name} tidak mencukupi.");
                     }
 
-                    // Increment reserved count
-                    $category->increment('reserved_count', $item['quantity']);
+                    $lockedCategories[] = ['category' => $category, 'quantity' => $item['quantity']];
                     $subtotal += ($item['price'] * $item['quantity']);
                 }
 
-                // Calculate jersey surcharge (e.g. Long sleeve)
-                $longSleevePrice = (float) ($event->long_sleeve_price ?? 20000);
-                $jerseySurchargeTotal = 0;
-                foreach ($participantsData as $p) {
-                    if (($p['jersey_type'] ?? 'short') === 'long') {
-                        $jerseySurchargeTotal += $longSleevePrice;
+                $subtotal += $jerseySurchargeTotal;
+                $isFreeOrder = $subtotal <= 0;
+
+                if (! $isFreeOrder && empty($request->payment_method)) {
+                    throw new \Exception('Silakan pilih metode pembayaran terlebih dahulu.');
+                }
+
+                foreach ($lockedCategories as $locked) {
+                    if ($isFreeOrder) {
+                        $locked['category']->increment('sold_count', $locked['quantity']);
+                    } else {
+                        $locked['category']->increment('reserved_count', $locked['quantity']);
                     }
                 }
-                $subtotal += $jerseySurchargeTotal;
 
-                // Estimate admin fee (default Tripay fee flat 4.500)
-                $feeAmount = 4500;
+                // Estimate admin fee (default Tripay fee flat 4.500, or 0 for free orders)
+                $feeAmount = $isFreeOrder ? 0 : 4500;
                 $grandTotal = $subtotal + $feeAmount;
 
                 $invoiceNumber = 'INV-'.date('Ymd').'-'.strtoupper(Str::random(5));
@@ -365,10 +392,11 @@ class RegistrationController extends Controller
                     'subtotal' => $subtotal,
                     'fee_amount' => $feeAmount,
                     'grand_total' => $grandTotal,
-                    'payment_method' => $request->payment_method,
-                    'payment_channel_code' => $request->payment_method,
-                    'status' => 'UNPAID',
-                    'expires_at' => now()->addMinutes(60),
+                    'payment_method' => $isFreeOrder ? 'FREE' : $request->payment_method,
+                    'payment_channel_code' => $isFreeOrder ? 'FREE' : $request->payment_method,
+                    'status' => $isFreeOrder ? 'PAID' : 'UNPAID',
+                    'paid_at' => $isFreeOrder ? now() : null,
+                    'expires_at' => $isFreeOrder ? null : now()->addMinutes(60),
                     'ip_address' => $request->ip(),
                     'user_agent' => $request->userAgent(),
                     'meta_fbp' => $fbp,
@@ -394,13 +422,28 @@ class RegistrationController extends Controller
                     for ($i = 0; $i < $item['quantity']; $i++) {
                         $pData = $participantsData[$participantIndex] ?? [];
                         [$ticketCode, $qrCodeHash] = Participant::generateUniqueCodes();
-                        $jType = isset($pData['jersey_type']) && in_array($pData['jersey_type'], ['short', 'long', 'singlet'], true) ? $pData['jersey_type'] : 'short';
-                        $jSurcharge = ($jType === 'long') ? $longSleevePrice : 0;
+
+                        $jSizeId = null;
+                        $jType = 'none';
+                        $jSurcharge = 0;
+
+                        if ($hasJersey) {
+                            $jSizeId = $pData['jersey_size_id'] ?? null;
+                            $allowedTypes = ['short'];
+                            if ($event->allow_singlet ?? true) {
+                                $allowedTypes[] = 'singlet';
+                            }
+                            if ($event->allow_long_sleeve ?? true) {
+                                $allowedTypes[] = 'long';
+                            }
+                            $jType = isset($pData['jersey_type']) && in_array($pData['jersey_type'], $allowedTypes, true) ? $pData['jersey_type'] : 'short';
+                            $jSurcharge = ($jType === 'long') ? $longSleevePrice : 0;
+                        }
 
                         Participant::create([
                             'transaction_id' => $trx->id,
                             'ticket_category_id' => $catId,
-                            'jersey_size_id' => $pData['jersey_size_id'],
+                            'jersey_size_id' => $jSizeId,
                             'jersey_type' => $jType,
                             'jersey_surcharge' => $jSurcharge,
                             'ticket_code' => $ticketCode,
@@ -435,9 +478,44 @@ class RegistrationController extends Controller
             return back()->with('error', $e->getMessage() ?: 'Terjadi kendala saat memproses pendaftaran. Silakan coba kembali.');
         }
 
-        // 5. Call Tripay to generate closed transaction
+        // 5. If Free Order (Rp 0), skip Tripay and finalize immediately
+        if ($transaction->status === 'PAID') {
+            $shouldAutoGenerate = $event->auto_generate_bib ?? true;
+            if ($shouldAutoGenerate) {
+                foreach ($transaction->participants as $p) {
+                    if (! $p->bib_number) {
+                        $codePrefix = substr($p->ticketCategory->code, 0, 2);
+                        $p->update([
+                            'bib_number' => $codePrefix.str_pad((string) $p->id, 4, '0', STR_PAD_LEFT),
+                        ]);
+                    }
+                }
+            }
+
+            try {
+                $this->mailketingService->sendInvoiceEmail($transaction);
+                foreach ($transaction->participants as $participant) {
+                    $this->mailketingService->sendTicketEmail($participant);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Mailketing free order email failed: '.$e->getMessage());
+            }
+
+            try {
+                $this->metaCapiService->sendPurchaseEvent($transaction);
+            } catch (\Throwable $e) {
+                Log::warning('Meta CAPI free order purchase failed: '.$e->getMessage());
+            }
+
+            session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id']);
+
+            return redirect()->route('order.show', ['invoice' => $transaction->invoice_number])
+                ->with('success', 'Pendaftaran event gratis berhasil! E-Ticket Anda sudah aktif.');
+        }
+
+        // 6. Call Tripay to generate closed transaction
         try {
-            $tripayResult = $this->tripayService->createTransaction($transaction, $request->payment_method);
+            $tripayResult = $this->tripayService->createTransaction($transaction, (string) $request->payment_method);
         } catch (\Throwable $e) {
             Log::error('Registration processPayment Tripay exception: '.$e->getMessage(), ['exception' => $e]);
             $tripayResult = ['success' => false, 'message' => $e->getMessage()];

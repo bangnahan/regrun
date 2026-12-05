@@ -250,14 +250,18 @@
                         </div>
 
                         <!-- Jersey Options Setting -->
-                        <div class="sm:col-span-4 bg-orange-50/50 p-4 rounded-xl border border-orange-200 space-y-3">
-                            <div class="flex items-center justify-between">
+                        <div class="sm:col-span-4 bg-orange-50/50 p-4 rounded-xl border border-orange-200 space-y-3" x-data="{ hasJersey: {{ $ev->allow_jersey_options ? 'true' : 'false' }} }">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div>
-                                    <h4 class="font-bold text-slate-800 text-xs">Pilihan Model Jersey Peserta</h4>
-                                    <p class="text-[11px] text-slate-500">Konfigurasi varian lengan jersey dan biaya tambahan.</p>
+                                    <h4 class="font-bold text-slate-800 text-xs">Pengaturan Jersey Peserta</h4>
+                                    <p class="text-[11px] text-slate-500">Aktifkan jika peserta mendapatkan jersey dan perlu memilih ukuran/model lengan.</p>
                                 </div>
+                                <label class="flex items-center gap-2 px-3 py-1.5 bg-white rounded-lg border border-orange-300 cursor-pointer text-xs shadow-xs">
+                                    <input type="checkbox" name="allow_jersey_options" value="1" x-model="hasJersey" class="rounded text-orange-600 focus:ring-orange-500">
+                                    <span class="font-extrabold text-slate-800">👕 Event Termasuk Jersey</span>
+                                </label>
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                            <div x-show="hasJersey" x-collapse class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-orange-200/60">
                                 <label class="flex items-center gap-2 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer">
                                     <input type="checkbox" name="allow_singlet" value="1" {{ $ev->allow_singlet ? 'checked' : '' }} class="rounded text-orange-600">
                                     <span class="font-bold text-slate-700">🎽 Izinkan Singlet</span>
@@ -767,12 +771,18 @@
                     </div>
 
                     <!-- Jersey Options Setting -->
-                    <div class="sm:col-span-2 bg-orange-50/50 p-4 rounded-xl border border-orange-200 space-y-3">
-                        <div>
-                            <h4 class="font-bold text-slate-800 text-xs">Pilihan Model Jersey Peserta</h4>
-                            <p class="text-[11px] text-slate-500">Konfigurasi varian lengan jersey dan biaya tambahan.</p>
+                    <div class="sm:col-span-2 bg-orange-50/50 p-4 rounded-xl border border-orange-200 space-y-3" x-data="{ createHasJersey: true }">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-xs">Pengaturan Jersey Peserta</h4>
+                                <p class="text-[11px] text-slate-500">Hilangkan centang jika event ini tidak menyertakan jersey.</p>
+                            </div>
+                            <label class="flex items-center gap-2 px-3 py-1.5 bg-white rounded-lg border border-orange-300 cursor-pointer text-xs shadow-xs">
+                                <input type="checkbox" name="allow_jersey_options" value="1" x-model="createHasJersey" checked class="rounded text-orange-600 focus:ring-orange-500">
+                                <span class="font-extrabold text-slate-800">👕 Event Termasuk Jersey</span>
+                            </label>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div x-show="createHasJersey" x-collapse class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-orange-200/60">
                             <label class="flex items-center gap-2 p-2 bg-white rounded-lg border border-slate-200 cursor-pointer">
                                 <input type="checkbox" name="allow_singlet" value="1" checked class="rounded text-orange-600">
                                 <span class="font-bold text-slate-700">🎽 Izinkan Singlet</span>

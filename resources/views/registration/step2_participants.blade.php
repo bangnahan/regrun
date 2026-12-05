@@ -160,51 +160,53 @@
                             @enderror
                         </div>
 
-                        <!-- Ukuran Jersey (XS to 5XL) -->
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1.5">Ukuran Jersey Event <span class="text-rose-500">*</span></label>
-                            <select name="participants[{{ $currentIndex }}][jersey_size_id]" required class="w-full px-3.5 py-2.5 rounded-xl border {{ $errors->has('participants.'.$currentIndex.'.jersey_size_id') ? 'border-rose-500 bg-rose-50/30' : 'border-slate-300' }} focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm bg-white font-semibold">
-                                <option value="">-- Pilih Ukuran Jersey (XS - 5XL) --</option>
-                                @foreach($jerseySizes as $size)
-                                    <option value="{{ $size->id }}" {{ old('participants.'.$currentIndex.'.jersey_size_id', $sessionParticipants[$currentIndex]['jersey_size_id'] ?? '') == $size->id ? 'selected' : '' }}>
-                                        Size {{ $size->size_code }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @error('participants.'.$currentIndex.'.jersey_size_id')
-                                <p class="text-rose-600 text-[11px] mt-1 font-semibold">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <!-- Model Lengan Jersey -->
-                        <div>
-                            <div class="flex items-center justify-between mb-1.5">
-                                <label class="block font-bold text-slate-700">Model Lengan Jersey <span class="text-rose-500">*</span></label>
-                                @if($event->allow_long_sleeve ?? true)
-                                    <span class="text-[10px] text-orange-600 font-bold bg-orange-50 px-2 py-0.5 rounded border border-orange-200">
-                                        Lengan Panjang +Rp {{ number_format($event->long_sleeve_price ?? 20000, 0, ',', '.') }}
-                                    </span>
-                                @endif
+                        @if($event->allow_jersey_options ?? true)
+                            <!-- Ukuran Jersey (XS to 5XL) -->
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1.5">Ukuran Jersey Event <span class="text-rose-500">*</span></label>
+                                <select name="participants[{{ $currentIndex }}][jersey_size_id]" required class="w-full px-3.5 py-2.5 rounded-xl border {{ $errors->has('participants.'.$currentIndex.'.jersey_size_id') ? 'border-rose-500 bg-rose-50/30' : 'border-slate-300' }} focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm bg-white font-semibold">
+                                    <option value="">-- Pilih Ukuran Jersey (XS - 5XL) --</option>
+                                    @foreach($jerseySizes as $size)
+                                        <option value="{{ $size->id }}" {{ old('participants.'.$currentIndex.'.jersey_size_id', $sessionParticipants[$currentIndex]['jersey_size_id'] ?? '') == $size->id ? 'selected' : '' }}>
+                                            Size {{ $size->size_code }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('participants.'.$currentIndex.'.jersey_size_id')
+                                    <p class="text-rose-600 text-[11px] mt-1 font-semibold">{{ $message }}</p>
+                                @enderror
                             </div>
-                            <select name="participants[{{ $currentIndex }}][jersey_type]" required class="w-full px-3.5 py-2.5 rounded-xl border {{ $errors->has('participants.'.$currentIndex.'.jersey_type') ? 'border-rose-500 bg-rose-50/30' : 'border-slate-300' }} focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm bg-white font-semibold">
-                                <option value="short" {{ old('participants.'.$currentIndex.'.jersey_type', $sessionParticipants[$currentIndex]['jersey_type'] ?? 'short') === 'short' ? 'selected' : '' }}>
-                                    👕 Lengan Pendek (Standar)
-                                </option>
-                                @if($event->allow_singlet ?? true)
-                                    <option value="singlet" {{ old('participants.'.$currentIndex.'.jersey_type', $sessionParticipants[$currentIndex]['jersey_type'] ?? '') === 'singlet' ? 'selected' : '' }}>
-                                        🎽 Singlet / Tanpa Lengan (Standar)
+
+                            <!-- Model Lengan Jersey -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block font-bold text-slate-700">Model Lengan Jersey <span class="text-rose-500">*</span></label>
+                                    @if($event->allow_long_sleeve ?? false)
+                                        <span class="text-[10px] text-orange-600 font-bold bg-orange-50 px-2 py-0.5 rounded border border-orange-200">
+                                            Lengan Panjang +Rp {{ number_format($event->long_sleeve_price ?? 20000, 0, ',', '.') }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <select name="participants[{{ $currentIndex }}][jersey_type]" required class="w-full px-3.5 py-2.5 rounded-xl border {{ $errors->has('participants.'.$currentIndex.'.jersey_type') ? 'border-rose-500 bg-rose-50/30' : 'border-slate-300' }} focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm bg-white font-semibold">
+                                    <option value="short" {{ old('participants.'.$currentIndex.'.jersey_type', $sessionParticipants[$currentIndex]['jersey_type'] ?? 'short') === 'short' ? 'selected' : '' }}>
+                                        👕 Lengan Pendek (Standar)
                                     </option>
-                                @endif
-                                @if($event->allow_long_sleeve ?? true)
-                                    <option value="long" {{ old('participants.'.$currentIndex.'.jersey_type', $sessionParticipants[$currentIndex]['jersey_type'] ?? '') === 'long' ? 'selected' : '' }}>
-                                        👔 Lengan Panjang (+Rp {{ number_format($event->long_sleeve_price ?? 20000, 0, ',', '.') }})
-                                    </option>
-                                @endif
-                            </select>
-                            @error('participants.'.$currentIndex.'.jersey_type')
-                                <p class="text-rose-600 text-[11px] mt-1 font-semibold">{{ $message }}</p>
-                            @enderror
-                        </div>
+                                    @if($event->allow_singlet ?? false)
+                                        <option value="singlet" {{ old('participants.'.$currentIndex.'.jersey_type', $sessionParticipants[$currentIndex]['jersey_type'] ?? '') === 'singlet' ? 'selected' : '' }}>
+                                            🎽 Singlet / Tanpa Lengan (Standar)
+                                        </option>
+                                    @endif
+                                    @if($event->allow_long_sleeve ?? false)
+                                        <option value="long" {{ old('participants.'.$currentIndex.'.jersey_type', $sessionParticipants[$currentIndex]['jersey_type'] ?? '') === 'long' ? 'selected' : '' }}>
+                                            👔 Lengan Panjang (+Rp {{ number_format($event->long_sleeve_price ?? 20000, 0, ',', '.') }})
+                                        </option>
+                                    @endif
+                                </select>
+                                @error('participants.'.$currentIndex.'.jersey_type')
+                                    <p class="text-rose-600 text-[11px] mt-1 font-semibold">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        @endif
 
                         <!-- Nama di BIB (Maks 12 Karakter) -->
                         <div>
