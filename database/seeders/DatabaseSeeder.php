@@ -126,11 +126,15 @@ class DatabaseSeeder extends Seeder
         // Token Mailketing TIDAK ditanam di sini: nilainya diambil dari .env
         // lewat config/services.php. Kalau kosong, admin mengisinya sekali di
         // halaman Pengaturan, dan firstOrCreate membiarkannya tetap.
-        // Kunci Tripay dibiarkan apa adanya — yang tertanam hanya kunci sandbox.
+        // Kunci privat Tripay juga tidak ditanam: kunci yang tertulis di repo bisa
+        // dipakai siapa pun untuk menandatangani callback palsu. Nilainya dari
+        // .env (kosong bila tidak diisi); tripay_prod_private_key tidak dibuat
+        // sama sekali dan hanya diisi lewat halaman Pengaturan.
         $settings = [
             ['key' => 'tripay_merchant_code', 'value' => 'T39430', 'group' => 'tripay'],
             ['key' => 'tripay_api_key', 'value' => 'DEV-KTItaLxH6EY0VqEkbWrPFgkM8yunO9Btd7bMmNMi', 'group' => 'tripay'],
-            ['key' => 'tripay_private_key', 'value' => 'yNQJm-Ozybz-wRDDa-ncqiY-PZ280', 'group' => 'tripay'],
+            ['key' => 'tripay_private_key', 'value' => (string) config('services.tripay.private_key'), 'group' => 'tripay'],
+            ['key' => 'tripay_sandbox_private_key', 'value' => (string) config('services.tripay.sandbox_private_key'), 'group' => 'tripay'],
             ['key' => 'tripay_sandbox', 'value' => '1', 'group' => 'tripay'],
             ['key' => 'mailketing_api_token', 'value' => (string) config('services.mailketing.api_token', ''), 'group' => 'mailketing'],
             ['key' => 'mailketing_sender_email', 'value' => (string) config('services.mailketing.sender_email', 'hi@jelatix.com'), 'group' => 'mailketing'],

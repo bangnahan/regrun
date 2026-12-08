@@ -32,5 +32,6 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="TRIPAY_SANDBOX_PRIVATE_KEY" value="kunci-sandbox-khusus-tes"/>
     </php>
 </phpunit>
