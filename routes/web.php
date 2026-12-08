@@ -37,7 +37,12 @@ Route::post('/register/pay', [RegistrationController::class, 'processPayment'])
     ->name('register.process_payment');
 
 // Order & Payment Status
-Route::get('/order/{invoice}', [OrderController::class, 'show'])->name('order.show');
+// Throttle membatasi enumerasi invoice tanpa mengubah URL yang dipakai return_url Tripay.
+// Prefix 'order-show' wajib: tanpa prefix, hitungannya berbagi kunci (domain|IP) dengan
+// throttle polos lain, sehingga melihat halaman order ikut menghabiskan jatah /register/pay.
+Route::get('/order/{invoice}', [OrderController::class, 'show'])
+    ->middleware('throttle:30,1,order-show')
+    ->name('order.show');
 Route::post('/order/{invoice}/simulate-pay', [OrderController::class, 'simulatePay'])
     ->middleware('throttle:15,1')
     ->name('order.simulate_pay');
