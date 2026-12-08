@@ -40,7 +40,8 @@ class TripayService
             $this->apiKey = (string) (SystemSetting::get('tripay_sandbox_api_key')
                 ?: SystemSetting::get('tripay_api_key', config('services.tripay.api_key', 'DEV-KTItaLxH6EY0VqEkbWrPFgkM8yunO9Btd7bMmNMi')));
             $this->privateKey = (string) (SystemSetting::get('tripay_sandbox_private_key')
-                ?: SystemSetting::get('tripay_private_key', config('services.tripay.private_key', 'yNQJm-Ozybz-wRDDa-ncqiY-PZ280')));
+                ?: SystemSetting::get('tripay_private_key')
+                ?: config('services.tripay.sandbox_private_key', ''));
             $this->baseUrl = 'https://tripay.co.id/api-sandbox/';
         } else {
             $this->merchantCode = (string) (SystemSetting::get('tripay_prod_merchant_code')

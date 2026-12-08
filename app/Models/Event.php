@@ -237,7 +237,7 @@ class Event extends Model
         if ($isSandbox) {
             $merchant = (string) (SystemSetting::get('tripay_sandbox_merchant_code') ?: SystemSetting::get('tripay_merchant_code', config('services.tripay.merchant_code', 'T39430')));
             $apiKey = (string) (SystemSetting::get('tripay_sandbox_api_key') ?: SystemSetting::get('tripay_api_key', config('services.tripay.api_key', 'DEV-KTItaLxH6EY0VqEkbWrPFgkM8yunO9Btd7bMmNMi')));
-            $privKey = (string) (SystemSetting::get('tripay_sandbox_private_key') ?: SystemSetting::get('tripay_private_key', config('services.tripay.private_key', 'yNQJm-Ozybz-wRDDa-ncqiY-PZ280')));
+            $privKey = (string) (SystemSetting::get('tripay_sandbox_private_key') ?: SystemSetting::get('tripay_private_key') ?: config('services.tripay.sandbox_private_key', ''));
         } else {
             $merchant = (string) (SystemSetting::get('tripay_prod_merchant_code') ?: SystemSetting::get('tripay_merchant_code', config('services.tripay.merchant_code', '')));
             $apiKey = (string) (SystemSetting::get('tripay_prod_api_key') ?: SystemSetting::get('tripay_api_key', config('services.tripay.api_key', '')));

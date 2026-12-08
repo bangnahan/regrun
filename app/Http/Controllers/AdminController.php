@@ -959,7 +959,7 @@ class AdminController extends Controller
             // Sandbox Credentials
             'tripay_sandbox_merchant_code' => SystemSetting::get('tripay_sandbox_merchant_code', SystemSetting::get('tripay_merchant_code', config('services.tripay.merchant_code', 'T39430'))),
             'tripay_sandbox_api_key' => SystemSetting::get('tripay_sandbox_api_key', SystemSetting::get('tripay_api_key', config('services.tripay.api_key', 'DEV-KTItaLxH6EY0VqEkbWrPFgkM8yunO9Btd7bMmNMi'))),
-            'tripay_sandbox_private_key' => SystemSetting::get('tripay_sandbox_private_key', SystemSetting::get('tripay_private_key', config('services.tripay.private_key', 'yNQJm-Ozybz-wRDDa-ncqiY-PZ280'))),
+            'tripay_sandbox_private_key' => SystemSetting::get('tripay_sandbox_private_key', SystemSetting::get('tripay_private_key', config('services.tripay.sandbox_private_key', ''))),
 
             // Production Credentials
             'tripay_prod_merchant_code' => SystemSetting::get('tripay_prod_merchant_code', ''),
