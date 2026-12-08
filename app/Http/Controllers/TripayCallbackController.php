@@ -69,10 +69,6 @@ class TripayCallbackController extends Controller
 
         // Handle PAID status
         if ($status === 'PAID') {
-            if (! $this->paidAmountMatches($transaction, $data)) {
-                return response()->json(['success' => false, 'message' => 'Amount mismatch']);
-            }
-
             $justPaid = $transaction->markAsPaid([
                 'tripay_reference' => $data['reference'] ?? $transaction->tripay_reference,
             ]);
@@ -113,47 +109,5 @@ class TripayCallbackController extends Controller
         }
 
         return response()->json(['success' => true]);
-    }
-
-    /**
-     * Cocokkan total_amount callback dengan grand_total transaksi.
-     *
-     * grand_total disimpan dari `amount` respons Tripay saat transaksi dibuat
-     * (subtotal + biaya pelanggan), angka yang sama dengan total_amount di callback.
-     * Keduanya dibandingkan dalam sen sebagai integer: grand_total bertipe decimal
-     * string ("204250.00") sedangkan total_amount integer rupiah.
-     * Callback tanpa total_amount tetap diterima agar payload lama tidak gagal.
-     *
-     * @param  array<string, mixed>  $payload
-     */
-    private function paidAmountMatches(Transaction $transaction, array $payload): bool
-    {
-        $context = [
-            'invoice' => $transaction->invoice_number,
-            'expected_amount' => $transaction->grand_total,
-        ];
-
-        if (! array_key_exists('total_amount', $payload) || $payload['total_amount'] === null) {
-            Log::warning('Tripay callback PAID tanpa total_amount, nominal tidak bisa diverifikasi.', $context);
-
-            return true;
-        }
-
-        $receivedAmount = $payload['total_amount'];
-        $context['received_amount'] = $receivedAmount;
-
-        if (! is_numeric($receivedAmount)
-            || $this->toCents($receivedAmount) !== $this->toCents($transaction->grand_total)) {
-            Log::warning('Tripay callback PAID ditolak: nominal tidak cocok dengan grand_total.', $context);
-
-            return false;
-        }
-
-        return true;
-    }
-
-    private function toCents(int|float|string $amount): int
-    {
-        return (int) round(((float) $amount) * 100);
     }
 }
