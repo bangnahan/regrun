@@ -52,7 +52,7 @@ Route::post('/tripay/callback', [TripayCallbackController::class, 'handle'])
 // Admin Authentication
 Route::get('/admin/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/admin/login', [AuthController::class, 'login'])
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:admin-login')
     ->name('admin.login.submit');
 Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.logout');
 
