@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Event;
 use App\Models\PaymentLog;
 use App\Models\SystemSetting;
 use App\Models\Transaction;
@@ -399,13 +398,23 @@ class TripayService
             }
         }
 
-        // 3. Multi-domain: Check against any event with custom private key
+        // 3. Multi-domain: kunci event hanya sah untuk transaksi milik event itu sendiri.
+        //    Dulu semua kunci event dicoba, sehingga pemegang kunci event A bisa melunasi
+        //    transaksi event B. Pencarian transaksi sama dengan TripayCallbackController.
         try {
-            $customEventKeys = Event::whereNotNull('tripay_private_key')->pluck('tripay_private_key')->filter();
-            foreach ($customEventKeys as $eventKey) {
-                if ($eventKey && hash_equals(hash_hmac('sha256', $jsonPayload, $eventKey), $incomingSignature)) {
-                    return true;
-                }
+            $merchantRef = json_decode($jsonPayload, true)['merchant_ref'] ?? null;
+            if (! is_string($merchantRef) || $merchantRef === '') {
+                return false;
+            }
+
+            $eventKey = Transaction::where('invoice_number', $merchantRef)
+                ->orWhere('tripay_merchant_ref', $merchantRef)
+                ->first()
+                ?->event
+                ?->tripay_private_key;
+
+            if (! empty($eventKey) && hash_equals(hash_hmac('sha256', $jsonPayload, $eventKey), $incomingSignature)) {
+                return true;
             }
         } catch (\Throwable $e) {
             // Ignore DB error during testing/early migration
