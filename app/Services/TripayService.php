@@ -59,6 +59,41 @@ class TripayService
         return $this->isSandbox;
     }
 
+    /**
+     * Apakah simulasi "bayar lunas" boleh dipakai (melunasi invoice tanpa uang).
+     *
+     * Gagal-tertutup: semua sumber harus sepakat bahwa ini bukan produksi.
+     * Satu saja yang menunjuk produksi — atau nilainya tidak dikenali — maka
+     * dianggap produksi. Sengaja tidak mengubah isSandbox(): mode itu memilih
+     * kunci API untuk pembayaran sungguhan, dan menggesernya bisa memutus
+     * pembayaran di deploy yang sedang berjalan.
+     */
+    public function allowsPaymentSimulation(): bool
+    {
+        // Allowlist, bukan `!== 'production'`: APP_ENV=prod/staging/kosong harus ikut terblokir.
+        if (! app()->environment(['local', 'testing'])) {
+            return false;
+        }
+
+        if (app()->environment('local')
+            && filter_var(config('services.tripay.allow_simulation'), FILTER_VALIDATE_BOOL) !== true) {
+            return false;
+        }
+
+        $envMode = config('services.tripay.mode');
+        if ($envMode !== null && $envMode !== '' && strtolower(trim((string) $envMode)) !== 'sandbox') {
+            return false;
+        }
+
+        // 'off', 'no', 'production', dsb. semuanya berarti "bukan sandbox".
+        $envSandbox = filter_var(config('services.tripay.sandbox', true), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+        if ($envSandbox !== true) {
+            return false;
+        }
+
+        return $this->isSandbox;
+    }
+
     public function getMode(): string
     {
         return $this->mode;

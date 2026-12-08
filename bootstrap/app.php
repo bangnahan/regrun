@@ -13,7 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*');
+        // Daftar proxy tepercaya dibaca dari config/trustedproxy.php saat request,
+        // bukan di sini: closure ini jalan sebelum .env dan config dimuat.
 
         $middleware->web(append: [
             ResolveEventDomain::class,

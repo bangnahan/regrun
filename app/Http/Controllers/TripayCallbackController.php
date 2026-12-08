@@ -69,20 +69,11 @@ class TripayCallbackController extends Controller
 
         // Handle PAID status
         if ($status === 'PAID') {
-            if ($transaction->status !== 'PAID') {
-                $transaction->update([
-                    'status' => 'PAID',
-                    'paid_at' => now(),
-                    'tripay_reference' => $data['reference'] ?? $transaction->tripay_reference,
-                ]);
+            $justPaid = $transaction->markAsPaid([
+                'tripay_reference' => $data['reference'] ?? $transaction->tripay_reference,
+            ]);
 
-                // Shift quota from reserved to sold
-                foreach ($transaction->items as $item) {
-                    $cat = $item->ticketCategory;
-                    $cat->decrement('reserved_count', $item->quantity);
-                    $cat->increment('sold_count', $item->quantity);
-                }
-
+            if ($justPaid) {
                 // Generate BIB numbers if auto_generate_bib is enabled
                 $shouldAutoGenerate = $transaction->event?->auto_generate_bib ?? true;
                 if ($shouldAutoGenerate) {
@@ -114,14 +105,7 @@ class TripayCallbackController extends Controller
                 }
             }
         } elseif (in_array($status, ['EXPIRED', 'FAILED'])) {
-            if ($transaction->status === 'UNPAID') {
-                $transaction->update(['status' => $status]);
-
-                // Release reserved quota
-                foreach ($transaction->items as $item) {
-                    $item->ticketCategory->decrement('reserved_count', $item->quantity);
-                }
-            }
+            $transaction->releaseReservation($status);
         }
 
         return response()->json(['success' => true]);

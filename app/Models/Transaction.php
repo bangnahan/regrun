@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -131,5 +132,72 @@ class Transaction extends Model
     public function isExpired(): bool
     {
         return $this->status === 'EXPIRED' || ($this->status === 'UNPAID' && $this->expires_at && now()->gt($this->expires_at));
+    }
+
+    /**
+     * Ubah status ke PAID dan pindahkan kuota ke `sold_count` secara atomik.
+     *
+     * Reservasi hanya dipegang selama UNPAID. Bila transaksi sudah EXPIRED/FAILED,
+     * reservasinya sudah dilepas, jadi pembayaran terlambat cukup menambah
+     * `sold_count` — mengurangi lagi membuat `reserved_count` negatif dan kuota
+     * terlihat lebih besar dari aslinya (oversell). Baris dikunci supaya dua
+     * callback bersamaan tidak sama-sama melihat status lama.
+     *
+     * @param  array<string, mixed>  $attributes  Kolom tambahan, mis. `tripay_reference`.
+     * @return bool true bila transisi terjadi; false bila sudah PAID sebelumnya.
+     */
+    public function markAsPaid(array $attributes = []): bool
+    {
+        $transitioned = DB::transaction(function () use ($attributes): bool {
+            $locked = self::whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'PAID') {
+                return false;
+            }
+
+            $wasHoldingReservation = $locked->status === 'UNPAID';
+            $locked->update(array_merge(['status' => 'PAID', 'paid_at' => now()], $attributes));
+
+            foreach ($locked->items as $item) {
+                if ($wasHoldingReservation) {
+                    $item->ticketCategory->decrement('reserved_count', $item->quantity);
+                }
+                $item->ticketCategory->increment('sold_count', $item->quantity);
+            }
+
+            return true;
+        });
+
+        $this->refresh();
+
+        return $transitioned;
+    }
+
+    /**
+     * Ubah UNPAID ke EXPIRED/FAILED dan lepas reservasinya, sekali saja.
+     *
+     * Dikunci dengan alasan yang sama seperti markAsPaid(): callback PAID dan
+     * EXPIRED yang datang bersamaan tidak boleh sama-sama mengurangi reservasi.
+     *
+     * @return bool true bila reservasi dilepas; false bila status sudah bukan UNPAID.
+     */
+    public function releaseReservation(string $newStatus): bool
+    {
+        $released = DB::transaction(function () use ($newStatus): bool {
+            $locked = self::whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'UNPAID') {
+                return false;
+            }
+
+            $locked->update(['status' => $newStatus]);
+            foreach ($locked->items as $item) {
+                $item->ticketCategory->decrement('reserved_count', $item->quantity);
+            }
+
+            return true;
+        });
+
+        $this->refresh();
+
+        return $released;
     }
 }

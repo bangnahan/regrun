@@ -249,18 +249,7 @@ class AdminController extends Controller
     {
         $transaction = Transaction::where('invoice_number', $invoice)->firstOrFail();
 
-        if ($transaction->status !== 'PAID') {
-            $transaction->update([
-                'status' => 'PAID',
-                'paid_at' => now(),
-            ]);
-
-            foreach ($transaction->items as $item) {
-                $cat = $item->ticketCategory;
-                $cat->decrement('reserved_count', $item->quantity);
-                $cat->increment('sold_count', $item->quantity);
-            }
-
+        if ($transaction->markAsPaid()) {
             $shouldAutoGenerate = $transaction->event?->auto_generate_bib ?? true;
             if ($shouldAutoGenerate) {
                 foreach ($transaction->participants as $p) {

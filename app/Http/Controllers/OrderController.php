@@ -46,7 +46,7 @@ class OrderController extends Controller
             }
         }
 
-        $isSandbox = $this->tripayService->isSandbox() && ! app()->environment('production');
+        $isSandbox = $this->tripayService->allowsPaymentSimulation();
 
         return view('order.show', compact('transaction', 'isSandbox'));
     }
@@ -57,7 +57,7 @@ class OrderController extends Controller
     public function simulatePay(Request $request, string $invoice)
     {
         // CRITICAL SECURITY ENFORCEMENT: Never permit simulated payment in production mode or production environment!
-        if (! $this->tripayService->isSandbox() || app()->environment('production')) {
+        if (! $this->tripayService->allowsPaymentSimulation()) {
             abort(403, 'Aksi simulasi pembayaran dinonaktifkan di mode Produksi demi keamanan transaksi.');
         }
 
@@ -75,21 +75,8 @@ class OrderController extends Controller
             }
         }
 
-        if ($transaction->status === 'PAID') {
+        if (! $transaction->markAsPaid()) {
             return back()->with('info', 'Transaksi ini sudah lunas.');
-        }
-
-        // Mark as paid
-        $transaction->update([
-            'status' => 'PAID',
-            'paid_at' => now(),
-        ]);
-
-        // Shift quota from reserved to sold & generate BIB numbers
-        foreach ($transaction->items as $item) {
-            $cat = $item->ticketCategory;
-            $cat->decrement('reserved_count', $item->quantity);
-            $cat->increment('sold_count', $item->quantity);
         }
 
         // Assign BIB numbers to participants if auto_generate_bib is enabled

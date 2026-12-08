@@ -19,6 +19,15 @@ use Illuminate\Support\Str;
 
 class RegistrationController extends Controller
 {
+    /**
+     * Batas total tiket dalam satu pesanan.
+     *
+     * Tanpa batas, satu permintaan anonim bisa mereservasi seluruh kuota
+     * (event gratis: langsung terjual permanen). 10 cukup untuk pendaftaran
+     * rombongan keluarga/komunitas; pesanan lebih besar lewat panitia.
+     */
+    public const MAX_TICKETS_PER_ORDER = 10;
+
     protected TripayService $tripayService;
 
     protected MailketingService $mailketingService;
@@ -78,9 +87,15 @@ class RegistrationController extends Controller
             return view('registration.step2_participants', compact('event', 'selectedTickets', 'totalQuantity', 'jerseySizes', 'sessionParticipants'));
         }
 
+        $maxTickets = self::MAX_TICKETS_PER_ORDER;
         $request->validate([
             'event_id' => 'required|exists:events,id',
             'tickets' => 'required|array',
+            'tickets.*' => "nullable|integer|min:0|max:{$maxTickets}",
+        ], [
+            'tickets.*.integer' => 'Jumlah tiket harus berupa angka bulat.',
+            'tickets.*.min' => 'Jumlah tiket tidak boleh negatif.',
+            'tickets.*.max' => "Maksimal {$maxTickets} tiket per pesanan.",
         ]);
 
         $event = Event::findOrFail($request->event_id);
@@ -130,6 +145,11 @@ class RegistrationController extends Controller
 
         if ($totalQuantity <= 0) {
             return back()->with('error', 'Silakan pilih minimal 1 tiket untuk melanjutkan.');
+        }
+
+        // Batas per kategori saja bisa diakali dengan memecah ke banyak kategori.
+        if ($totalQuantity > self::MAX_TICKETS_PER_ORDER) {
+            return back()->with('error', 'Maksimal '.self::MAX_TICKETS_PER_ORDER." tiket per pesanan. Anda memilih {$totalQuantity} tiket.");
         }
 
         // Save selected tickets in session
@@ -316,6 +336,15 @@ class RegistrationController extends Controller
 
         if (! $eventId || empty($selectedTickets) || empty($participantsData)) {
             return redirect()->route('register.index')->with('error', 'Sesi telah kedaluwarsa. Silakan mulai kembali.');
+        }
+
+        // Cek ulang di titik kuota benar-benar dipakai: sesi yang dibuat sebelum
+        // batas berlaku (atau jalur lain yang mengisi sesi) tidak boleh lolos.
+        $orderQuantity = array_sum(array_map(fn ($item) => (int) ($item['quantity'] ?? 0), $selectedTickets));
+        if ($orderQuantity > self::MAX_TICKETS_PER_ORDER) {
+            session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id']);
+
+            return redirect()->route('register.index')->with('error', 'Maksimal '.self::MAX_TICKETS_PER_ORDER.' tiket per pesanan. Silakan pilih ulang tiket Anda.');
         }
 
         $event = Event::findOrFail($eventId);

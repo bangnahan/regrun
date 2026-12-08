@@ -40,6 +40,12 @@ return [
         'api_key' => env('TRIPAY_API_KEY', 'DEV-KTItaLxH6EY0VqEkbWrPFgkM8yunO9Btd7bMmNMi'),
         'private_key' => env('TRIPAY_PRIVATE_KEY', 'yNQJm-Ozybz-wRDDa-ncqiY-PZ280'),
         'sandbox' => env('TRIPAY_SANDBOX', true),
+        // Dibaca oleh penjaga simulasi (TripayService::allowsPaymentSimulation):
+        // nilai selain 'sandbox' memblokir simulasi walau setting DB bilang sandbox.
+        'mode' => env('TRIPAY_MODE'),
+        // Wajib true agar tombol simulasi aktif di APP_ENV=local; .env.example
+        // memakai local, jadi server yang lupa mengganti APP_ENV tetap aman.
+        'allow_simulation' => env('TRIPAY_ALLOW_SIMULATION', false),
         'callback_url' => env('TRIPAY_CALLBACK_URL'),
     ],
 

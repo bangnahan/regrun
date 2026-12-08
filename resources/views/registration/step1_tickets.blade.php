@@ -22,6 +22,8 @@
         let next = current + delta;
         if (next < 0) next = 0;
         if (next > this.quotas[id]) next = this.quotas[id];
+        let otherTickets = this.totalTickets - current;
+        if (otherTickets + next > {{ \App\Http\Controllers\RegistrationController::MAX_TICKETS_PER_ORDER }}) next = Math.max(0, {{ \App\Http\Controllers\RegistrationController::MAX_TICKETS_PER_ORDER }} - otherTickets);
         this.quantities[id] = next;
     },
     get totalTickets() {
@@ -157,7 +159,7 @@
                                        name="tickets[{{ $cat->id }}]" 
                                        x-model.number="quantities['{{ $cat->id }}']" 
                                        min="0" 
-                                       :max="quotas['{{ $cat->id }}']" 
+                                       :max="Math.min(quotas['{{ $cat->id }}'], {{ \App\Http\Controllers\RegistrationController::MAX_TICKETS_PER_ORDER }})"
                                        class="w-14 text-center bg-white h-10 border-x border-slate-300 font-bold text-slate-900 text-sm focus:outline-none focus:bg-orange-50/50" />
                                 <button type="button" @click="changeQty('{{ $cat->id }}', 1)" class="w-10 h-10 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 font-black text-lg transition select-none">
                                     &plus;

@@ -14,6 +14,11 @@ class DatabaseSeeder extends Seeder
 {
     /**
      * Seed the application's database.
+     *
+     * Semua langkah memakai firstOrCreate: seeder ini ikut dijalankan saat deploy
+     * (`db:seed --force`), jadi data yang sudah ada — kredensial, mode Tripay,
+     * harga, kuota — tidak boleh dikembalikan ke nilai demo. Nilai di bawah
+     * hanya berlaku untuk instalasi baru.
      */
     public function run(): void
     {
@@ -44,7 +49,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($sizes as $s) {
-            JerseySize::updateOrCreate(
+            JerseySize::firstOrCreate(
                 ['size_code' => $s['code']],
                 [
                     'label' => $s['label'],
@@ -56,7 +61,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // 3. Realistic Dummy Event
-        $event = Event::updateOrCreate(
+        $event = Event::firstOrCreate(
             ['slug' => 'nusantara-run-2026'],
             [
                 'title' => 'Nusantara Sunset Run 2026',
@@ -111,7 +116,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($categories as $cat) {
-            TicketCategory::updateOrCreate(
+            TicketCategory::firstOrCreate(
                 ['event_id' => $event->id, 'code' => $cat['code']],
                 $cat
             );
@@ -129,7 +134,10 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($settings as $set) {
-            SystemSetting::set($set['key'], $set['value'], $set['group']);
+            SystemSetting::firstOrCreate(
+                ['key_name' => $set['key']],
+                ['key_value' => $set['value'], 'group_name' => $set['group']]
+            );
         }
     }
 }
