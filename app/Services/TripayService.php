@@ -376,24 +376,26 @@ class TripayService
      */
     public function validateCallback(string $jsonPayload, ?string $incomingSignature): bool
     {
-        if (empty($incomingSignature) || empty($this->privateKey)) {
+        if (empty($incomingSignature)) {
             return false;
         }
 
-        // 1. Check against active profile's private key
-        $calculated = hash_hmac('sha256', $jsonPayload, $this->privateKey);
-        if (hash_equals($calculated, $incomingSignature)) {
+        // 1. Kunci profil aktif. Bila kosong, langkah ini dilewati (bukan langsung
+        //    menolak) agar transaksi event berkunci sendiri tetap bisa lunas.
+        if (! empty($this->privateKey)
+            && hash_equals(hash_hmac('sha256', $jsonPayload, $this->privateKey), $incomingSignature)) {
             return true;
         }
 
-        // 2. Secondary check against alternate profile private key (prevent dropping webhook if mode was switched)
-        $altPrivateKey = $this->isSandbox
-            ? (string) (SystemSetting::get('tripay_prod_private_key') ?: '')
-            : (string) (SystemSetting::get('tripay_sandbox_private_key') ?: SystemSetting::get('tripay_private_key', ''));
+        // 2. Mode sandbox juga menerima kunci produksi, agar webhook tidak hilang
+        //    tepat setelah mode diganti. Arah sebaliknya sengaja ditutup: kunci
+        //    sandbox/legacy (tripay_sandbox_private_key, tripay_private_key) pernah
+        //    tertanam di repo, jadi tanda tangannya tidak sah di mode produksi.
+        if ($this->isSandbox) {
+            $productionKey = (string) SystemSetting::get('tripay_prod_private_key');
 
-        if (! empty($altPrivateKey)) {
-            $altCalculated = hash_hmac('sha256', $jsonPayload, $altPrivateKey);
-            if (hash_equals($altCalculated, $incomingSignature)) {
+            if ($productionKey !== ''
+                && hash_equals(hash_hmac('sha256', $jsonPayload, $productionKey), $incomingSignature)) {
                 return true;
             }
         }
