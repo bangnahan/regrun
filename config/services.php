@@ -37,8 +37,8 @@ return [
 
     'tripay' => [
         'merchant_code' => env('TRIPAY_MERCHANT_CODE', 'T39430'),
-        'api_key' => env('TRIPAY_API_KEY', 'DEV-KTItaLxH6EY0VqEkbWrPFgkM8yunO9Btd7bMmNMi'),
-        'private_key' => env('TRIPAY_PRIVATE_KEY', 'yNQJm-Ozybz-wRDDa-ncqiY-PZ280'),
+        'api_key' => env('TRIPAY_API_KEY'),
+        'private_key' => env('TRIPAY_PRIVATE_KEY'),
         'sandbox' => env('TRIPAY_SANDBOX', true),
         // Dibaca oleh penjaga simulasi (TripayService::allowsPaymentSimulation):
         // nilai selain 'sandbox' memblokir simulasi walau setting DB bilang sandbox.
@@ -50,7 +50,10 @@ return [
     ],
 
     'mailketing' => [
-        'api_token' => env('MAILKETING_API_TOKEN', '308b31d3313311776744479fa8fd7eb3'),
+        // Token tidak lagi ditanam sebagai nilai cadangan di sini, karena token
+        // asli bocor di tiga tempat sekaligus (config, seeder, MailketingService).
+        // Kunci Tripay sengaja dibiarkan: yang tertanam hanya kunci sandbox.
+        'api_token' => env('MAILKETING_API_TOKEN'),
         'sender_email' => env('MAILKETING_SENDER_EMAIL', 'hi@jelatix.com'),
         'sender_name' => env('MAILKETING_SENDER_NAME', 'Panitia Event Lari'),
     ],
