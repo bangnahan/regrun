@@ -36,7 +36,7 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Email Administrator</label>
                 <input type="email" 
                        name="email" 
-                       value="{{ old('email', 'admin@regrun.test') }}" 
+                       value="{{ old('email') }}" 
                        required 
                        placeholder="admin@email.com" 
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" />
@@ -46,7 +46,6 @@
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Password</label>
                 <input type="password" 
                        name="password" 
-                       value="password" 
                        required 
                        placeholder="••••••••" 
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" />

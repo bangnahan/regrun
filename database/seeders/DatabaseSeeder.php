@@ -18,14 +18,17 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Admin User
-        User::updateOrCreate(
-            ['email' => 'admin@regrun.test'],
-            [
+        // Hanya dibuat kalau belum ada user sama sekali. Dengan begitu:
+        // - menjalankan seeder ulang tidak mengembalikan password bawaan;
+        // - kalau email admin sudah diganti, tidak muncul akun kedua berpassword "password".
+        if (User::count() === 0) {
+            User::create([
+                'email' => 'admin@regrun.test',
                 'name' => 'Super Administrator',
                 'password' => Hash::make('password'),
                 'role' => 'super_admin',
-            ]
-        );
+            ]);
+        }
 
         // 2. Master Jersey Sizes (XS to 5XL)
         $sizes = [
