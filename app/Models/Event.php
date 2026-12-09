@@ -39,6 +39,8 @@ use Illuminate\Support\Carbon;
  * @property bool $allow_long_sleeve
  * @property float $long_sleeve_price
  * @property bool $is_active
+ * @property Carbon|null $registration_open_at
+ * @property Carbon|null $registration_close_at
  * @property bool $is_default
  * @property string|null $tripay_merchant_code
  * @property string|null $tripay_api_key
@@ -86,6 +88,8 @@ class Event extends Model
         'allow_long_sleeve',
         'long_sleeve_price',
         'is_active',
+        'registration_open_at',
+        'registration_close_at',
         'is_default',
         'tripay_merchant_code',
         'tripay_api_key',
@@ -108,6 +112,8 @@ class Event extends Model
         'allow_long_sleeve' => 'boolean',
         'long_sleeve_price' => 'decimal:2',
         'is_active' => 'boolean',
+        'registration_open_at' => 'datetime',
+        'registration_close_at' => 'datetime',
         'is_default' => 'boolean',
         'eticket_layout' => 'array',
     ];
@@ -417,5 +423,67 @@ class Event extends Model
         }
 
         return $defaults;
+    }
+
+    /**
+     * Get the current registration status: 'inactive', 'upcoming', 'closed', or 'open'.
+     */
+    public function getRegistrationStatus(): string
+    {
+        if (! $this->is_active) {
+            return 'inactive';
+        }
+
+        $now = now();
+
+        if ($this->registration_open_at && $now->lt($this->registration_open_at)) {
+            return 'upcoming';
+        }
+
+        if ($this->registration_close_at && $now->gt($this->registration_close_at)) {
+            return 'closed';
+        }
+
+        return 'open';
+    }
+
+    public function isRegistrationUpcoming(): bool
+    {
+        return $this->getRegistrationStatus() === 'upcoming';
+    }
+
+    public function isRegistrationClosed(): bool
+    {
+        return $this->getRegistrationStatus() === 'closed';
+    }
+
+    public function isRegistrationOpen(): bool
+    {
+        return $this->getRegistrationStatus() === 'open';
+    }
+
+    /**
+     * Check whether an active registration session is allowed to proceed to checkout/payment.
+     * Grants a 60-minute grace period after registration_close_at if the session started before closing.
+     */
+    public function canAcceptSessionRegistration(?int $startedAtTimestamp = null): bool
+    {
+        if (! $this->is_active || $this->isRegistrationUpcoming()) {
+            return false;
+        }
+
+        if ($this->isRegistrationOpen()) {
+            return true;
+        }
+
+        // Registration is past close time: allow 60-minute grace period for sessions started before close
+        if ($this->registration_close_at && $startedAtTimestamp) {
+            $startedBeforeClose = $startedAtTimestamp <= $this->registration_close_at->timestamp;
+            $withinGracePeriod = now()->lte($this->registration_close_at->copy()->addMinutes(60));
+
+            return $startedBeforeClose && $withinGracePeriod;
+        }
+
+        return false;
     }
 }

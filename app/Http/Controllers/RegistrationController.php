@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendInvoiceEmail;
+use App\Jobs\SendMetaPurchaseEvent;
+use App\Jobs\SendPendingPaymentEmail;
+use App\Jobs\SendTicketEmail;
 use App\Models\Event;
 use App\Models\EventDomain;
 use App\Models\JerseySize;
@@ -72,6 +76,11 @@ class RegistrationController extends Controller
             }
 
             $event = Event::findOrFail($eventId);
+            if (! $event->canAcceptSessionRegistration(session('registration_started_at'))) {
+                session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id', 'registration_started_at']);
+
+                return redirect()->route('register.event', ['slug' => $event->slug])->with('error', 'Pendaftaran untuk event ini belum dibuka atau telah ditutup.');
+            }
             $totalQuantity = 0;
             foreach ($selectedTickets as $item) {
                 $totalQuantity += (int) ($item['quantity'] ?? 0);
@@ -99,6 +108,16 @@ class RegistrationController extends Controller
         ]);
 
         $event = Event::findOrFail($request->event_id);
+
+        if ($event->isRegistrationUpcoming()) {
+            $openAt = $event->registration_open_at?->format('d F Y, H:i');
+
+            return back()->with('error', "Pendaftaran belum dibuka. Pendaftaran akan dibuka pada {$openAt} WIB.");
+        }
+
+        if (! $event->isRegistrationOpen()) {
+            return back()->with('error', 'Maaf, pendaftaran untuk event ini sudah ditutup.');
+        }
 
         // Security & Tenant Isolation: Validate that if domain is bound to an event, event_id must match
         $currentEvent = $request->attributes->get('currentEvent') ?? (app()->bound('currentEvent') ? app('currentEvent') : null);
@@ -152,8 +171,12 @@ class RegistrationController extends Controller
             return back()->with('error', 'Maksimal '.self::MAX_TICKETS_PER_ORDER." tiket per pesanan. Anda memilih {$totalQuantity} tiket.");
         }
 
-        // Save selected tickets in session
-        session(['registration_tickets' => $selectedTickets, 'registration_event_id' => $event->id]);
+        // Save selected tickets and start timestamp (for 1-hour close grace period) in session
+        session([
+            'registration_tickets' => $selectedTickets,
+            'registration_event_id' => $event->id,
+            'registration_started_at' => now()->timestamp,
+        ]);
 
         if (JerseySize::count() === 0) {
             self::ensureDefaultJerseySizes();
@@ -204,6 +227,12 @@ class RegistrationController extends Controller
         }
 
         $event = Event::findOrFail($eventId);
+
+        if (! $event->canAcceptSessionRegistration(session('registration_started_at'))) {
+            session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id', 'registration_started_at']);
+
+            return redirect()->route('register.event', ['slug' => $event->slug])->with('error', 'Maaf, masa pendaftaran dan batas toleransi sesi 1 jam telah berakhir.');
+        }
 
         $hasJersey = (bool) ($event->allow_jersey_options ?? true);
 
@@ -342,12 +371,19 @@ class RegistrationController extends Controller
         // batas berlaku (atau jalur lain yang mengisi sesi) tidak boleh lolos.
         $orderQuantity = array_sum(array_map(fn ($item) => (int) ($item['quantity'] ?? 0), $selectedTickets));
         if ($orderQuantity > self::MAX_TICKETS_PER_ORDER) {
-            session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id']);
+            session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id', 'registration_started_at']);
 
             return redirect()->route('register.index')->with('error', 'Maksimal '.self::MAX_TICKETS_PER_ORDER.' tiket per pesanan. Silakan pilih ulang tiket Anda.');
         }
 
         $event = Event::findOrFail($eventId);
+
+        if (! $event->canAcceptSessionRegistration(session('registration_started_at'))) {
+            session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id', 'registration_started_at']);
+
+            return redirect()->route('register.event', ['slug' => $event->slug])->with('error', 'Maaf, masa pendaftaran dan batas toleransi sesi 1 jam telah berakhir.');
+        }
+
         $hasJersey = (bool) ($event->allow_jersey_options ?? true);
 
         // Execute in database transaction with pessimistic locking
@@ -522,21 +558,21 @@ class RegistrationController extends Controller
             }
 
             try {
-                \App\Jobs\SendInvoiceEmail::dispatch($transaction->id);
+                SendInvoiceEmail::dispatch($transaction->id);
                 foreach ($transaction->participants as $participant) {
-                    \App\Jobs\SendTicketEmail::dispatch($participant->id);
+                    SendTicketEmail::dispatch($participant->id);
                 }
             } catch (\Throwable $e) {
                 Log::warning('Mailketing free order email failed: '.$e->getMessage());
             }
 
             try {
-                \App\Jobs\SendMetaPurchaseEvent::dispatch($transaction->id);
+                SendMetaPurchaseEvent::dispatch($transaction->id);
             } catch (\Throwable $e) {
                 Log::warning('Meta CAPI free order purchase failed: '.$e->getMessage());
             }
 
-            session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id']);
+            session()->forget(['registration_tickets', 'registration_participants', 'registration_event_id', 'registration_started_at']);
 
             return redirect()->route('order.show', ['invoice' => $transaction->invoice_number])
                 ->with('success', 'Pendaftaran event gratis berhasil! E-Ticket Anda sudah aktif.');
@@ -572,7 +608,7 @@ class RegistrationController extends Controller
 
         // Send Pending Payment / Invoice notification email via Mailketing
         try {
-            \App\Jobs\SendPendingPaymentEmail::dispatch($transaction->id);
+            SendPendingPaymentEmail::dispatch($transaction->id);
         } catch (\Throwable $e) {
             Log::warning('Mailketing pending payment email failed: '.$e->getMessage());
         }

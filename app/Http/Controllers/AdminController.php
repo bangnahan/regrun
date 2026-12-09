@@ -550,6 +550,8 @@ class AdminController extends Controller
             'custom_domain' => 'nullable|string|max:150|unique:events,custom_domain',
             'description' => 'nullable|string',
             'is_active' => 'nullable|boolean',
+            'registration_open_at' => 'nullable|date',
+            'registration_close_at' => $request->filled('registration_open_at') ? 'nullable|date|after:registration_open_at' : 'nullable|date',
             'is_default' => 'nullable|boolean',
             'logo_url' => 'nullable|string|max:255',
             'primary_color' => 'nullable|string|max:20',
@@ -612,6 +614,8 @@ class AdminController extends Controller
             'allow_long_sleeve' => $request->boolean('allow_long_sleeve'),
             'long_sleeve_price' => $request->filled('long_sleeve_price') ? $request->input('long_sleeve_price') : 20000,
             'is_active' => $request->boolean('is_active', true),
+            'registration_open_at' => $request->filled('registration_open_at') ? $request->input('registration_open_at') : null,
+            'registration_close_at' => $request->filled('registration_close_at') ? $request->input('registration_close_at') : null,
             'is_default' => $isDefault,
         ]);
 
@@ -677,6 +681,8 @@ class AdminController extends Controller
             'custom_domain' => "nullable|string|max:150|unique:events,custom_domain,{$id}",
             'description' => 'nullable|string',
             'is_active' => 'nullable|boolean',
+            'registration_open_at' => 'nullable|date',
+            'registration_close_at' => $request->filled('registration_open_at') ? 'nullable|date|after:registration_open_at' : 'nullable|date',
             'is_default' => 'nullable|boolean',
             'logo_url' => 'nullable|string|max:255',
             'primary_color' => 'nullable|string|max:20',
@@ -751,6 +757,8 @@ class AdminController extends Controller
             'allow_long_sleeve' => $request->boolean('allow_long_sleeve'),
             'long_sleeve_price' => $request->filled('long_sleeve_price') ? $request->input('long_sleeve_price') : 20000,
             'is_active' => $request->boolean('is_active'),
+            'registration_open_at' => $request->filled('registration_open_at') ? $request->input('registration_open_at') : null,
+            'registration_close_at' => $request->filled('registration_close_at') ? $request->input('registration_close_at') : null,
             'is_default' => $isDefault,
         ]);
 

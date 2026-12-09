@@ -213,11 +213,24 @@
                     <div class="p-6 flex-1 flex flex-col justify-between space-y-5">
                         <div class="space-y-3.5">
                             <!-- Badges Status Bar -->
+                            @php $evStatus = $event->getRegistrationStatus(); @endphp
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    Registrasi Dibuka
-                                </span>
+                                @if($evStatus === 'upcoming')
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                                        <span>⏳</span>
+                                        <span>Segera Dibuka ({{ $event->registration_open_at?->format('d M H:i') }} WIB)</span>
+                                    </span>
+                                @elseif($evStatus === 'closed')
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                                        <span>🔒</span>
+                                        <span>Pendaftaran Ditutup</span>
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                        <span>Registrasi Dibuka</span>
+                                    </span>
+                                @endif
                                 @if($event->is_default)
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-bold">
                                         ⭐ Event Utama
@@ -284,8 +297,8 @@
                                     Rp {{ number_format($minPrice, 0, ',', '.') }}
                                 </div>
                             </div>
-                            <a href="{{ $eventUrl }}" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs shadow-md shadow-orange-600/20 transition flex items-center gap-1.5">
-                                <span>Daftar Sekarang</span>
+                            <a href="{{ $eventUrl }}" class="px-5 py-2.5 rounded-xl {{ $evStatus === 'open' ? 'bg-orange-600 hover:bg-orange-500 shadow-orange-600/20' : 'bg-slate-700 hover:bg-slate-600 shadow-slate-700/20' }} text-white font-bold text-xs shadow-md transition flex items-center gap-1.5">
+                                <span>{{ $evStatus === 'upcoming' ? 'Lihat Jadwal' : ($evStatus === 'closed' ? 'Lihat Detail' : 'Daftar Sekarang') }}</span>
                                 <span>&rarr;</span>
                             </a>
                         </div>
