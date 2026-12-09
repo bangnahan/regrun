@@ -195,10 +195,38 @@
                                 </div>
                             </div>
 
-                            <div class="pt-2 text-[11px] text-slate-500 border-t border-slate-100 flex items-center justify-between">
+                            <div class="pt-2 text-[11px] text-slate-500 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                                 <span>Kontak Darurat: {{ $p->emergency_contact_name }} ({{ $p->emergency_contact_phone }})</span>
                                 <span class="font-semibold text-emerald-600">✓ Terverifikasi</span>
                             </div>
+
+                            @if($transaction->event?->eticket_template_url)
+                                @php
+                                    $participantEticketData = [
+                                        'full_name' => $p->full_name,
+                                        'bib_number' => $p->bib_number ?: 'MENYUSUL',
+                                        'category' => $p->ticketCategory->name,
+                                        'jersey' => (($transaction->event->allow_jersey_options ?? true) && $p->jerseySize)
+                                            ? "Size {$p->jerseySize->size_code} ({$p->jersey_type_label})"
+                                            : '',
+                                        'ticket_code' => $p->ticket_code,
+                                    ];
+                                @endphp
+                                <div class="pt-3 mt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                                    <button type="button"
+                                            onclick='downloadCustomEticket(@json($participantEticketData), "jpg", this)'
+                                            class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5">
+                                        <span>🖼️</span>
+                                        <span>Download E-Ticket (JPG)</span>
+                                    </button>
+                                    <button type="button"
+                                            onclick='downloadCustomEticket(@json($participantEticketData), "pdf", this)'
+                                            class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5">
+                                        <span>📄</span>
+                                        <span>Download E-Ticket (PDF)</span>
+                                    </button>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -227,6 +255,139 @@
 @endsection
 
 @push('scripts')
+@if($transaction->status === 'PAID' && $transaction->event?->eticket_template_url)
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script>
+const ETICKET_TEMPLATE_URL = @json($transaction->event->eticket_template_url);
+const ETICKET_LAYOUT = @json($transaction->event->getResolvedEticketLayout());
+
+async function downloadCustomEticket(participant, format, btn) {
+    const originalHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳ Memproses...</span>';
+    }
+
+    try {
+        if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+        }
+
+        const bgImg = await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Gagal memuat gambar desain E-Ticket.'));
+            img.src = ETICKET_TEMPLATE_URL;
+        });
+
+        const minWidth = 1080;
+        const naturalW = bgImg.naturalWidth || 1080;
+        const naturalH = bgImg.naturalHeight || 1350;
+        const width = Math.max(naturalW, minWidth);
+        const height = Math.round((naturalH / naturalW) * width);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        ctx.drawImage(bgImg, 0, 0, width, height);
+
+        const scale = width / 1080;
+
+        // 1. Draw QR Code
+        const qrCfg = ETICKET_LAYOUT.qr_code;
+        if (qrCfg && qrCfg.enabled) {
+            const qr = qrcode(0, 'M');
+            qr.addData(participant.ticket_code);
+            qr.make();
+
+            const moduleCount = qr.getModuleCount();
+            const qrBoxSize = (qrCfg.size / 100) * width;
+            const centerX = (qrCfg.x / 100) * width;
+            const centerY = (qrCfg.y / 100) * height;
+            const padding = qrCfg.bg_white ? qrBoxSize * 0.08 : 0;
+            const boxLeft = centerX - qrBoxSize / 2;
+            const boxTop = centerY - qrBoxSize / 2;
+
+            if (qrCfg.bg_white) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(boxLeft, boxTop, qrBoxSize, qrBoxSize);
+            }
+
+            const innerSize = qrBoxSize - padding * 2;
+            const cellSize = innerSize / moduleCount;
+            const qrLeft = boxLeft + padding;
+            const qrTop = boxTop + padding;
+
+            ctx.fillStyle = '#0f172a';
+            for (let row = 0; row < moduleCount; row++) {
+                for (let col = 0; col < moduleCount; col++) {
+                    if (qr.isDark(row, col)) {
+                        const x = Math.floor(qrLeft + col * cellSize);
+                        const y = Math.floor(qrTop + row * cellSize);
+                        const w = Math.ceil(cellSize);
+                        const h = Math.ceil(cellSize);
+                        ctx.fillRect(x, y, w, h);
+                    }
+                }
+            }
+        }
+
+        // 2. Draw Text Elements
+        const textKeys = ['full_name', 'bib_number', 'category', 'jersey', 'ticket_code'];
+        textKeys.forEach((key) => {
+            const cfg = ETICKET_LAYOUT[key];
+            const value = participant[key];
+            if (!cfg || !cfg.enabled || !value) return;
+
+            const fontSizePx = Math.round((cfg.font_size || 28) * scale);
+            ctx.font = `${cfg.bold ? '800' : '600'} ${fontSizePx}px "Plus Jakarta Sans", Arial, sans-serif`;
+            ctx.fillStyle = cfg.color || '#0f172a';
+            ctx.textAlign = cfg.align || 'center';
+            ctx.textBaseline = 'middle';
+
+            const posX = (cfg.x / 100) * width;
+            const posY = (cfg.y / 100) * height;
+            ctx.fillText(String(value), posX, posY);
+        });
+
+        const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+        const filenameBase = `ETicket-${participant.ticket_code}`;
+
+        if (format === 'pdf') {
+            const { jsPDF } = window.jspdf;
+            const orientation = width > height ? 'l' : 'p';
+            const pdf = new jsPDF({
+                orientation: orientation,
+                unit: 'px',
+                format: [width, height],
+                hotfixes: ['px_scaling']
+            });
+            pdf.addImage(jpgDataUrl, 'JPEG', 0, 0, width, height);
+            pdf.save(`${filenameBase}.pdf`);
+        } else {
+            const link = document.createElement('a');
+            link.download = `${filenameBase}.jpg`;
+            link.href = jpgDataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    } catch (err) {
+        alert('Maaf, gagal membuat E-Ticket: ' + (err.message || 'Terjadi kesalahan.'));
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
+}
+</script>
+@endif
+
 @if($transaction->status === 'PAID' && $transaction->event?->hasMetaPixel())
 <script>
 document.addEventListener('DOMContentLoaded', function() {

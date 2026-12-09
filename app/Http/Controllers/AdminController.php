@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendInvoiceEmail;
+use App\Jobs\SendMetaPurchaseEvent;
+use App\Jobs\SendTicketEmail;
 use App\Models\Event;
 use App\Models\EventDomain;
 use App\Models\JerseySize;
@@ -260,13 +263,13 @@ class AdminController extends Controller
                 }
             }
 
-            \App\Jobs\SendInvoiceEmail::dispatch($transaction->id);
+            SendInvoiceEmail::dispatch($transaction->id);
             foreach ($transaction->participants as $p) {
-                \App\Jobs\SendTicketEmail::dispatch($p->id);
+                SendTicketEmail::dispatch($p->id);
             }
 
             try {
-                \App\Jobs\SendMetaPurchaseEvent::dispatch($transaction->id);
+                SendMetaPurchaseEvent::dispatch($transaction->id);
             } catch (\Throwable $e) {
                 // Ignore exception to not block manual status update
             }
@@ -282,9 +285,9 @@ class AdminController extends Controller
     {
         $transaction = Transaction::where('invoice_number', $invoice)->firstOrFail();
 
-        \App\Jobs\SendInvoiceEmail::dispatch($transaction->id);
+        SendInvoiceEmail::dispatch($transaction->id);
         foreach ($transaction->participants as $p) {
-            \App\Jobs\SendTicketEmail::dispatch($p->id);
+            SendTicketEmail::dispatch($p->id);
         }
 
         return back()->with('success', "Email invoice dan e-ticket untuk {$invoice} berhasil dikirim ulang ke Mailketing.");
@@ -1051,5 +1054,91 @@ class AdminController extends Controller
         cache()->flush();
 
         return back()->with('success', 'Pengaturan sistem berhasil disimpan.');
+    }
+
+    /**
+     * Show visual E-Ticket background & layout editor for an event
+     */
+    public function eticketEditor(int $id)
+    {
+        $event = Event::with('ticketCategories')->findOrFail($id);
+        $layout = $event->getResolvedEticketLayout();
+
+        return view('admin.eticket_editor', compact('event', 'layout'));
+    }
+
+    /**
+     * Save E-Ticket background image and element layout coordinates
+     */
+    public function saveEticketEditor(Request $request, int $id)
+    {
+        $event = Event::findOrFail($id);
+
+        $request->validate([
+            'eticket_template_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'eticket_layout_json' => 'nullable|string',
+            'delete_template_image' => 'nullable|boolean',
+        ]);
+
+        $templatePath = $event->eticket_template_image;
+
+        if ($request->boolean('delete_template_image')) {
+            if ($templatePath && ! str_starts_with($templatePath, 'http') && file_exists(public_path($templatePath))) {
+                @unlink(public_path($templatePath));
+            }
+            $templatePath = null;
+        }
+
+        if ($request->hasFile('eticket_template_image')) {
+            if ($templatePath && ! str_starts_with($templatePath, 'http') && file_exists(public_path($templatePath))) {
+                @unlink(public_path($templatePath));
+            }
+
+            $file = $request->file('eticket_template_image');
+            $uploadDir = public_path('uploads/events');
+            if (! file_exists($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+            $filename = 'eticket_'.Str::slug($event->slug).'_'.time().'.'.$file->getClientOriginalExtension();
+            $file->move($uploadDir, $filename);
+            $templatePath = 'uploads/events/'.$filename;
+        }
+
+        $resolvedLayout = $event->getResolvedEticketLayout();
+
+        if ($request->filled('eticket_layout_json')) {
+            $decoded = json_decode((string) $request->input('eticket_layout_json'), true);
+            if (is_array($decoded)) {
+                foreach ($resolvedLayout as $key => $defaults) {
+                    if (isset($decoded[$key]) && is_array($decoded[$key])) {
+                        $item = $decoded[$key];
+                        $resolvedLayout[$key]['enabled'] = (bool) ($item['enabled'] ?? true);
+                        $resolvedLayout[$key]['x'] = max(0, min(100, (float) ($item['x'] ?? $defaults['x'])));
+                        $resolvedLayout[$key]['y'] = max(0, min(100, (float) ($item['y'] ?? $defaults['y'])));
+
+                        if ($key === 'qr_code') {
+                            $resolvedLayout[$key]['size'] = max(8, min(60, (int) ($item['size'] ?? $defaults['size'])));
+                            $resolvedLayout[$key]['bg_white'] = (bool) ($item['bg_white'] ?? true);
+                        } else {
+                            $resolvedLayout[$key]['font_size'] = max(12, min(120, (int) ($item['font_size'] ?? $defaults['font_size'])));
+                            $resolvedLayout[$key]['color'] = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($item['color'] ?? ''))
+                                ? $item['color']
+                                : $defaults['color'];
+                            $resolvedLayout[$key]['align'] = in_array($item['align'] ?? '', ['left', 'center', 'right'], true)
+                                ? $item['align']
+                                : $defaults['align'];
+                            $resolvedLayout[$key]['bold'] = (bool) ($item['bold'] ?? $defaults['bold']);
+                        }
+                    }
+                }
+            }
+        }
+
+        $event->update([
+            'eticket_template_image' => $templatePath,
+            'eticket_layout' => $resolvedLayout,
+        ]);
+
+        return back()->with('success', "Desain & tata letak E-Ticket untuk '{$event->title}' berhasil disimpan.");
     }
 }

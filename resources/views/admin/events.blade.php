@@ -138,6 +138,12 @@
                             <span x-text="showEditEvent ? 'Tutup Edit Event' : 'Edit Event'"></span>
                         </button>
 
+                        <a href="{{ route('admin.events.eticket_editor', ['id' => $ev->id]) }}" 
+                           class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-xs transition flex items-center gap-1">
+                            <span>🎫</span>
+                            <span>Desain E-Ticket</span>
+                        </a>
+
                         <a href="{{ route('register.event', ['slug' => $ev->slug]) }}" 
                            target="_blank" 
                            class="px-3 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 font-bold text-xs transition flex items-center gap-1">

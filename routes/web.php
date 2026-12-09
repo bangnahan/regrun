@@ -90,6 +90,8 @@ Route::prefix('admin')->middleware(['auth', EnsureAdminRole::class])->name('admi
     Route::post('/events/{id}/update', [AdminController::class, 'updateEvent'])->name('events.update');
     Route::post('/events/{id}/delete', [AdminController::class, 'deleteEvent'])->name('events.delete');
     Route::post('/events/{id}/set-default', [AdminController::class, 'setDefaultEvent'])->name('events.set_default');
+    Route::get('/events/{id}/eticket-editor', [AdminController::class, 'eticketEditor'])->name('events.eticket_editor');
+    Route::post('/events/{id}/eticket-editor', [AdminController::class, 'saveEticketEditor'])->name('events.eticket_editor.save');
     Route::post('/events/{id}/categories', [AdminController::class, 'storeCategory'])->name('events.categories.store');
     Route::post('/category/{id}/update', [AdminController::class, 'updateCategory'])->name('category.update');
     Route::post('/category/{id}/delete', [AdminController::class, 'deleteCategory'])->name('category.delete');

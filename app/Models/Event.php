@@ -23,6 +23,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $contact_phone
  * @property string|null $contact_instagram
  * @property string|null $banner_image
+ * @property string|null $hero_image
+ * @property string|null $eticket_template_image
+ * @property array<string, mixed>|null $eticket_layout
  * @property string|null $logo_image
  * @property string|null $primary_color
  * @property string|null $custom_domain
@@ -70,6 +73,8 @@ class Event extends Model
         'rpc_location',
         'banner_image',
         'hero_image',
+        'eticket_template_image',
+        'eticket_layout',
         'logo_url',
         'primary_color',
         'secondary_color',
@@ -104,6 +109,7 @@ class Event extends Model
         'long_sleeve_price' => 'decimal:2',
         'is_active' => 'boolean',
         'is_default' => 'boolean',
+        'eticket_layout' => 'array',
     ];
 
     /**
@@ -307,5 +313,109 @@ class Event extends Model
     public function hasMetaCapi(): bool
     {
         return ! empty($this->meta_pixel_id) && ! empty($this->meta_capi_token);
+    }
+
+    /**
+     * Get the resolved public URL for the custom E-Ticket background template.
+     */
+    public function getEticketTemplateUrlAttribute(): ?string
+    {
+        if (empty($this->eticket_template_image)) {
+            return null;
+        }
+
+        if (str_starts_with($this->eticket_template_image, 'http://') || str_starts_with($this->eticket_template_image, 'https://')) {
+            return $this->eticket_template_image;
+        }
+
+        return asset($this->eticket_template_image);
+    }
+
+    /**
+     * Default E-Ticket element layout configuration (percentage coordinates on template).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function defaultEticketLayout(): array
+    {
+        return [
+            'qr_code' => [
+                'label' => 'QR Code',
+                'enabled' => true,
+                'x' => 50,
+                'y' => 42,
+                'size' => 26,
+                'bg_white' => true,
+            ],
+            'full_name' => [
+                'label' => 'Nama Peserta',
+                'enabled' => true,
+                'x' => 50,
+                'y' => 62,
+                'font_size' => 36,
+                'color' => '#0f172a',
+                'align' => 'center',
+                'bold' => true,
+            ],
+            'bib_number' => [
+                'label' => 'Nomor BIB',
+                'enabled' => true,
+                'x' => 50,
+                'y' => 69,
+                'font_size' => 44,
+                'color' => '#ea580c',
+                'align' => 'center',
+                'bold' => true,
+            ],
+            'category' => [
+                'label' => 'Kategori Lomba',
+                'enabled' => true,
+                'x' => 50,
+                'y' => 76,
+                'font_size' => 28,
+                'color' => '#334155',
+                'align' => 'center',
+                'bold' => true,
+            ],
+            'jersey' => [
+                'label' => 'Size & Model Jersey',
+                'enabled' => true,
+                'x' => 50,
+                'y' => 82,
+                'font_size' => 26,
+                'color' => '#0f172a',
+                'align' => 'center',
+                'bold' => false,
+            ],
+            'ticket_code' => [
+                'label' => 'Kode Tiket',
+                'enabled' => true,
+                'x' => 50,
+                'y' => 88,
+                'font_size' => 22,
+                'color' => '#64748b',
+                'align' => 'center',
+                'bold' => false,
+            ],
+        ];
+    }
+
+    /**
+     * Get resolved E-Ticket layout merged with defaults.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function getResolvedEticketLayout(): array
+    {
+        $defaults = self::defaultEticketLayout();
+        $saved = is_array($this->eticket_layout) ? $this->eticket_layout : [];
+
+        foreach ($defaults as $key => $defaultConfig) {
+            if (isset($saved[$key]) && is_array($saved[$key])) {
+                $defaults[$key] = array_merge($defaultConfig, $saved[$key]);
+            }
+        }
+
+        return $defaults;
     }
 }
