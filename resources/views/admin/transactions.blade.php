@@ -122,8 +122,16 @@
                                     Lihat Tiket
                                 </a>
 
+                                @php
+                                    $buyerPayload = json_encode([
+                                        'invoice' => $trx->invoice_number,
+                                        'name' => $trx->buyer_name,
+                                        'email' => $trx->buyer_email,
+                                        'phone' => $trx->buyer_phone,
+                                    ], JSON_HEX_APOS | JSON_HEX_QUOT);
+                                @endphp
                                 <button type="button"
-                                        @click='openEditModal(@json(["invoice" => $trx->invoice_number, "name" => $trx->buyer_name, "email" => $trx->buyer_email, "phone" => $trx->buyer_phone]))'
+                                        @click='openEditModal({!! $buyerPayload !!})'
                                         class="inline-block text-[11px] font-bold text-orange-700 hover:text-orange-900 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200">
                                     ✏️ Edit Pembeli
                                 </button>

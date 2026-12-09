@@ -106,5 +106,11 @@ class AdminTransactionRefundAndEditTest extends TestCase
         $this->assertSame('Budi Santoso', $trx->buyer_name);
         $this->assertSame('budi.santoso@example.com', $trx->buyer_email);
         $this->assertSame('081299998888', $trx->buyer_phone);
+
+        // Ensure admin transactions index page renders cleanly without Blade/500 errors
+        $indexResponse = $this->actingAs($admin)->get(route('admin.transactions'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('Edit Pembeli');
+        $indexResponse->assertSee('Refund');
     }
 }
