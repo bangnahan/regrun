@@ -200,4 +200,37 @@ class Transaction extends Model
 
         return $released;
     }
+
+    /**
+     * Ubah status PAID ke REFUNDED secara atomik dan kembalikan kuota (`sold_count`).
+     *
+     * @return bool true bila transisi terjadi; false bila status bukan PAID.
+     */
+    public function markAsRefunded(): bool
+    {
+        $refunded = DB::transaction(function (): bool {
+            $locked = self::whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'PAID') {
+                return false;
+            }
+
+            $locked->update(['status' => 'REFUNDED']);
+
+            foreach ($locked->items as $item) {
+                $cat = $item->ticketCategory()->lockForUpdate()->first();
+                if ($cat) {
+                    $decrementBy = min((int) $cat->sold_count, (int) $item->quantity);
+                    if ($decrementBy > 0) {
+                        $cat->decrement('sold_count', $decrementBy);
+                    }
+                }
+            }
+
+            return true;
+        });
+
+        $this->refresh();
+
+        return $refunded;
+    }
 }

@@ -74,6 +74,8 @@ Route::prefix('admin')->middleware(['auth', EnsureAdminRole::class])->name('admi
     // Manajemen Transaksi
     Route::get('/transactions', [AdminController::class, 'transactions'])->name('transactions');
     Route::post('/transactions/{invoice}/mark-paid', [AdminController::class, 'markAsPaid'])->name('transactions.mark_paid');
+    Route::post('/transactions/{invoice}/refund', [AdminController::class, 'refundTransaction'])->name('transactions.refund');
+    Route::post('/transactions/{invoice}/update-buyer', [AdminController::class, 'updateTransactionBuyer'])->name('transactions.update_buyer');
     Route::post('/transactions/{invoice}/resend-email', [AdminController::class, 'resendEmail'])->name('transactions.resend_email');
 
     // Manajemen Peserta

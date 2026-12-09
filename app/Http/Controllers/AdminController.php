@@ -294,6 +294,42 @@ class AdminController extends Controller
     }
 
     /**
+     * Refund a PAID transaction and return ticket quota (`sold_count`)
+     */
+    public function refundTransaction(string $invoice)
+    {
+        $transaction = Transaction::where('invoice_number', $invoice)->firstOrFail();
+
+        if (! $transaction->markAsRefunded()) {
+            return back()->with('error', "Transaksi {$invoice} tidak dapat di-refund karena statusnya bukan PAID.");
+        }
+
+        return back()->with('success', "Transaksi {$invoice} berhasil diubah menjadi REFUNDED dan kuota tiket telah dikembalikan.");
+    }
+
+    /**
+     * Update buyer contact details (name, email, phone) on a transaction
+     */
+    public function updateTransactionBuyer(Request $request, string $invoice)
+    {
+        $transaction = Transaction::where('invoice_number', $invoice)->firstOrFail();
+
+        $validated = $request->validate([
+            'buyer_name' => 'required|string|max:120',
+            'buyer_email' => 'required|email|max:150',
+            'buyer_phone' => 'required|string|max:30',
+        ]);
+
+        $transaction->update([
+            'buyer_name' => trim($validated['buyer_name']),
+            'buyer_email' => trim($validated['buyer_email']),
+            'buyer_phone' => trim($validated['buyer_phone']),
+        ]);
+
+        return back()->with('success', "Data pembeli untuk transaksi {$invoice} berhasil diperbarui.");
+    }
+
+    /**
      * Participants Master List
      */
     public function participants(Request $request)

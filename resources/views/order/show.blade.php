@@ -26,6 +26,17 @@
             <p class="text-slate-500 text-xs">
                 Silakan lakukan transfer sebelum batas waktu berakhir agar tiket tidak dibatalkan.
             </p>
+        @elseif($transaction->status === 'REFUNDED')
+            <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl font-black mx-auto mb-3">
+                ↩️
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold mb-2">
+                <span>● REFUNDED</span>
+            </div>
+            <h1 class="text-xl font-black text-slate-900 mb-1">Transaksi Telah Di-Refund</h1>
+            <p class="text-slate-500 text-xs">
+                Pesanan ini telah dibatalkan/di-refund oleh panitia sehingga E-Ticket tidak lagi berlaku.
+            </p>
         @else
             <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl font-black mx-auto mb-3">
                 &times;

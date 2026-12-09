@@ -5,7 +5,19 @@
 @endsection
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-6" x-data="{
+    editModal: false,
+    editBuyer: {
+        invoice: '',
+        name: '',
+        email: '',
+        phone: ''
+    },
+    openEditModal(data) {
+        this.editBuyer = { ...data };
+        this.editModal = true;
+    }
+}">
     <!-- Filter Bar -->
     <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <form method="GET" action="{{ route('admin.transactions') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
@@ -20,6 +32,7 @@
                     <option value="">Semua Status</option>
                     <option value="PAID" {{ request('status') === 'PAID' ? 'selected' : '' }}>PAID (Lunas)</option>
                     <option value="UNPAID" {{ request('status') === 'UNPAID' ? 'selected' : '' }}>UNPAID (Menunggu)</option>
+                    <option value="REFUNDED" {{ request('status') === 'REFUNDED' ? 'selected' : '' }}>REFUNDED (Dikembalikan)</option>
                     <option value="EXPIRED" {{ request('status') === 'EXPIRED' ? 'selected' : '' }}>EXPIRED (Kedaluwarsa)</option>
                 </select>
             </div>
@@ -98,6 +111,8 @@
                                     @endif
                                 @elseif($trx->status === 'UNPAID')
                                     <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">UNPAID</span>
+                                @elseif($trx->status === 'REFUNDED')
+                                    <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">REFUNDED</span>
                                 @else
                                     <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px]">{{ $trx->status }}</span>
                                 @endif
@@ -107,11 +122,26 @@
                                     Lihat Tiket
                                 </a>
 
-                                @if($trx->status !== 'PAID')
+                                <button type="button"
+                                        @click='openEditModal(@json(["invoice" => $trx->invoice_number, "name" => $trx->buyer_name, "email" => $trx->buyer_email, "phone" => $trx->buyer_phone]))'
+                                        class="inline-block text-[11px] font-bold text-orange-700 hover:text-orange-900 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200">
+                                    ✏️ Edit Pembeli
+                                </button>
+
+                                @if($trx->status !== 'PAID' && $trx->status !== 'REFUNDED')
                                     <form action="{{ route('admin.transactions.mark_paid', ['invoice' => $trx->invoice_number]) }}" method="POST" onsubmit="return confirm('Konfirmasi tandai invoice ini sebagai PAID? (Akan generate BIB dan memicu email Mailketing)')">
                                         @csrf
                                         <button type="submit" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                                             Set LUNAS
+                                        </button>
+                                    </form>
+                                @endif
+
+                                @if($trx->status === 'PAID')
+                                    <form action="{{ route('admin.transactions.refund', ['invoice' => $trx->invoice_number]) }}" method="POST" onsubmit="return confirm('Yakin ingin REFUND transaksi {{ $trx->invoice_number }}? Kuota tiket akan dikembalikan dan E-Ticket tidak lagi aktif.')">
+                                        @csrf
+                                        <button type="submit" class="text-[11px] font-bold text-rose-700 hover:text-rose-900 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
+                                            ↩️ Refund
                                         </button>
                                     </form>
                                 @endif
@@ -135,6 +165,54 @@
 
         <div class="p-4 border-t border-slate-100">
             {{ $transactions->links() }}
+        </div>
+    </div>
+
+    <!-- Modal: Edit Data Pembeli -->
+    <div x-show="editModal"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div @click.away="editModal = false" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <h3 class="font-extrabold text-slate-900 text-base">Edit Data Pembeli</h3>
+                    <p class="text-xs text-slate-500">
+                        Invoice: <span class="font-mono font-bold text-orange-600" x-text="editBuyer.invoice"></span>
+                    </p>
+                </div>
+                <button type="button" @click="editModal = false" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center transition">
+                    &times;
+                </button>
+            </div>
+
+            <form :action="'/admin/transactions/' + editBuyer.invoice + '/update-buyer'" method="POST" class="space-y-4 text-xs">
+                @csrf
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Nama Lengkap Pembeli <span class="text-rose-500">*</span></label>
+                    <input type="text" name="buyer_name" x-model="editBuyer.name" required maxlength="120" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold text-sm focus:ring-2 focus:ring-orange-500">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Email Pembeli <span class="text-rose-500">*</span></label>
+                    <input type="email" name="buyer_email" x-model="editBuyer.email" required maxlength="150" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold text-sm focus:ring-2 focus:ring-orange-500">
+                    <p class="text-[10px] text-slate-400 mt-1">Setelah disimpan, Anda dapat klik "Kirim Email Lagi" agar invoice terkirim ke email baru.</p>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">No. HP / WhatsApp Pembeli <span class="text-rose-500">*</span></label>
+                    <input type="text" name="buyer_phone" x-model="editBuyer.phone" required maxlength="30" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold text-sm focus:ring-2 focus:ring-orange-500">
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
+                    <button type="button" @click="editModal = false" class="px-4 py-2 rounded-xl border border-slate-300 bg-white font-bold text-slate-600 hover:bg-slate-50 transition">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-extrabold shadow-md shadow-orange-600/20 transition">
+                        Simpan Perubahan
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
