@@ -260,13 +260,13 @@ class AdminController extends Controller
                 }
             }
 
-            $this->mailketingService->sendInvoiceEmail($transaction);
+            \App\Jobs\SendInvoiceEmail::dispatch($transaction->id);
             foreach ($transaction->participants as $p) {
-                $this->mailketingService->sendTicketEmail($p);
+                \App\Jobs\SendTicketEmail::dispatch($p->id);
             }
 
             try {
-                $this->metaCapiService->sendPurchaseEvent($transaction);
+                \App\Jobs\SendMetaPurchaseEvent::dispatch($transaction->id);
             } catch (\Throwable $e) {
                 // Ignore exception to not block manual status update
             }
@@ -282,9 +282,9 @@ class AdminController extends Controller
     {
         $transaction = Transaction::where('invoice_number', $invoice)->firstOrFail();
 
-        $this->mailketingService->sendInvoiceEmail($transaction);
+        \App\Jobs\SendInvoiceEmail::dispatch($transaction->id);
         foreach ($transaction->participants as $p) {
-            $this->mailketingService->sendTicketEmail($p);
+            \App\Jobs\SendTicketEmail::dispatch($p->id);
         }
 
         return back()->with('success', "Email invoice dan e-ticket untuk {$invoice} berhasil dikirim ulang ke Mailketing.");

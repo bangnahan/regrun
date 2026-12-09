@@ -89,9 +89,9 @@ class TripayCallbackController extends Controller
 
                 // Send emails via Mailketing
                 try {
-                    $this->mailketingService->sendInvoiceEmail($transaction);
+                    \App\Jobs\SendInvoiceEmail::dispatch($transaction->id);
                     foreach ($transaction->participants as $participant) {
-                        $this->mailketingService->sendTicketEmail($participant);
+                        \App\Jobs\SendTicketEmail::dispatch($participant->id);
                     }
                 } catch (\Throwable $e) {
                     Log::error('Mailketing webhook trigger error: '.$e->getMessage());
@@ -99,7 +99,7 @@ class TripayCallbackController extends Controller
 
                 // Dispatch Meta CAPI Purchase event
                 try {
-                    $this->metaCapiService->sendPurchaseEvent($transaction);
+                    \App\Jobs\SendMetaPurchaseEvent::dispatch($transaction->id);
                 } catch (\Throwable $e) {
                     Log::error('Meta CAPI purchase webhook trigger error: '.$e->getMessage());
                 }

@@ -522,16 +522,16 @@ class RegistrationController extends Controller
             }
 
             try {
-                $this->mailketingService->sendInvoiceEmail($transaction);
+                \App\Jobs\SendInvoiceEmail::dispatch($transaction->id);
                 foreach ($transaction->participants as $participant) {
-                    $this->mailketingService->sendTicketEmail($participant);
+                    \App\Jobs\SendTicketEmail::dispatch($participant->id);
                 }
             } catch (\Throwable $e) {
                 Log::warning('Mailketing free order email failed: '.$e->getMessage());
             }
 
             try {
-                $this->metaCapiService->sendPurchaseEvent($transaction);
+                \App\Jobs\SendMetaPurchaseEvent::dispatch($transaction->id);
             } catch (\Throwable $e) {
                 Log::warning('Meta CAPI free order purchase failed: '.$e->getMessage());
             }
@@ -572,7 +572,7 @@ class RegistrationController extends Controller
 
         // Send Pending Payment / Invoice notification email via Mailketing
         try {
-            $this->mailketingService->sendPendingPaymentEmail($transaction);
+            \App\Jobs\SendPendingPaymentEmail::dispatch($transaction->id);
         } catch (\Throwable $e) {
             Log::warning('Mailketing pending payment email failed: '.$e->getMessage());
         }

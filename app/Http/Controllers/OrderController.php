@@ -93,13 +93,13 @@ class OrderController extends Controller
         }
 
         // Trigger emails via Mailketing
-        $this->mailketingService->sendInvoiceEmail($transaction);
+        \App\Jobs\SendInvoiceEmail::dispatch($transaction->id);
         foreach ($transaction->participants as $participant) {
-            $this->mailketingService->sendTicketEmail($participant);
+            \App\Jobs\SendTicketEmail::dispatch($participant->id);
         }
 
         try {
-            $this->metaCapiService->sendPurchaseEvent($transaction);
+            \App\Jobs\SendMetaPurchaseEvent::dispatch($transaction->id);
         } catch (\Throwable $e) {
             // Ignore exception to not block simulation
         }
