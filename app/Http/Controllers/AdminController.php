@@ -923,6 +923,7 @@ class AdminController extends Controller
             'description' => 'nullable|string',
             'sort_order' => 'nullable|integer',
             'is_active' => 'nullable|boolean',
+            'include_jersey' => 'nullable|boolean',
         ]);
 
         $event->ticketCategories()->create([
@@ -936,6 +937,7 @@ class AdminController extends Controller
             'description' => $request->description,
             'sort_order' => $request->input('sort_order', 0),
             'is_active' => $request->boolean('is_active', true),
+            'include_jersey' => $request->boolean('include_jersey', true),
         ]);
 
         return back()->with('success', "Kategori tiket '{$request->name}' berhasil ditambahkan ke {$event->title}.");
@@ -955,6 +957,7 @@ class AdminController extends Controller
             'early_bird_end_date' => 'nullable|date',
             'min_age' => 'nullable|integer|min:0',
             'is_active' => 'required|boolean',
+            'include_jersey' => 'nullable|boolean',
         ]);
 
         $category = TicketCategory::findOrFail($id);
@@ -967,6 +970,7 @@ class AdminController extends Controller
             'early_bird_end_date' => $request->early_bird_end_date,
             'min_age' => $request->input('min_age', $category->min_age),
             'is_active' => (bool) $request->is_active,
+            'include_jersey' => $request->has('include_jersey') ? $request->boolean('include_jersey') : $category->include_jersey,
         ]);
 
         return back()->with('success', "Kategori {$category->name} berhasil diperbarui.");

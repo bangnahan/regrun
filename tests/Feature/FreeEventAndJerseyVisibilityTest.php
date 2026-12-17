@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Event;
+use App\Models\JerseySize;
 use App\Models\TicketCategory;
 use App\Models\Transaction;
 use App\Models\User;
@@ -206,5 +207,107 @@ class FreeEventAndJerseyVisibilityTest extends TestCase
 
         // Tripay HTTP must NEVER be called for free events
         Http::assertNothingSent();
+    }
+
+    public function test_category_include_jersey_allows_mixed_free_no_jersey_and_paid_with_jersey(): void
+    {
+        $admin = User::first();
+        $event = Event::first();
+        $event->update([
+            'allow_jersey_options' => true,
+            'allow_singlet' => true,
+            'allow_long_sleeve' => true,
+            'long_sleeve_price' => 20000,
+        ]);
+
+        // Admin creates a free category WITHOUT jersey
+        $this->actingAs($admin)->post(route('admin.events.categories.store', ['id' => $event->id]), [
+            'name' => '5K Gratis Tanpa Jersey',
+            'code' => 'FREE5K',
+            'quota' => 200,
+            'price' => 0,
+            'include_jersey' => '0',
+            'is_active' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $freeCat = TicketCategory::where('event_id', $event->id)->where('code', 'FREE5K')->firstOrFail();
+        $this->assertFalse($freeCat->include_jersey);
+
+        // Paid category WITH jersey
+        $paidCat = TicketCategory::where('event_id', $event->id)->where('price', '>', 0)->firstOrFail();
+        $this->assertTrue($paidCat->include_jersey);
+
+        $sizeL = JerseySize::where('size_code', 'L')->firstOrFail();
+
+        // Select 1 free (no jersey) + 1 paid (with jersey)
+        $step2 = $this->post(route('register.step_participants'), [
+            'event_id' => $event->id,
+            'tickets' => [
+                $freeCat->id => 1,
+                $paidCat->id => 1,
+            ],
+        ]);
+        $step2->assertStatus(200);
+        $step2->assertSee('tidak menyertakan jersey');
+        $step2->assertSee('Ukuran Jersey Event');
+
+        // Submit step 2: participant 0 (free) has NO jersey fields, participant 1 (paid) selects L Long
+        $step3 = $this->post(route('register.step_checkout'), [
+            'participants' => [
+                [
+                    'full_name' => 'Peserta Gratis',
+                    'identity_number' => '3201010101010111',
+                    'gender' => 'L',
+                    'date_of_birth' => '1995-01-01',
+                    'phone_number' => '081234567801',
+                    'email' => 'p1gratis@example.com',
+                    'blood_type' => 'O',
+                    'bib_name' => 'GRATIS1',
+                    'emergency_contact_name' => 'Kontak',
+                    'emergency_contact_phone' => '081299990001',
+                    'emergency_contact_relation' => 'Kerabat',
+                ],
+                [
+                    'full_name' => 'Peserta Pakai Jersey',
+                    'identity_number' => '3201010101010222',
+                    'gender' => 'P',
+                    'date_of_birth' => '1996-02-02',
+                    'phone_number' => '081234567802',
+                    'email' => 'p2jersey@example.com',
+                    'jersey_size_id' => $sizeL->id,
+                    'jersey_type' => 'long',
+                    'blood_type' => 'A',
+                    'bib_name' => 'JERSEY2',
+                    'emergency_contact_name' => 'Kontak',
+                    'emergency_contact_phone' => '081299990002',
+                    'emergency_contact_relation' => 'Teman',
+                ],
+            ],
+        ]);
+
+        $step3->assertStatus(200);
+        $step3->assertSee('Tambahan Lengan Panjang');
+
+        $this->post(route('register.process_payment'), [
+            'buyer_name' => 'Pembeli Campur',
+            'buyer_email' => 'campur@example.com',
+            'buyer_phone' => '081234567890',
+            'payment_method' => 'QRIS',
+            'agree_terms' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('participants', [
+            'full_name' => 'Peserta Gratis',
+            'jersey_size_id' => null,
+            'jersey_type' => 'none',
+            'jersey_surcharge' => 0,
+        ]);
+
+        $this->assertDatabaseHas('participants', [
+            'full_name' => 'Peserta Pakai Jersey',
+            'jersey_size_id' => $sizeL->id,
+            'jersey_type' => 'long',
+            'jersey_surcharge' => 20000,
+        ]);
     }
 }

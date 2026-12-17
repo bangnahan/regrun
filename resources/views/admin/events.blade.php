@@ -619,11 +619,16 @@
                                             <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono font-bold text-xs">{{ $cat->code }}</span>
                                             <span class="text-xs font-extrabold text-slate-900">{{ $cat->name }}</span>
                                         </div>
-                                        @if($cat->is_active)
-                                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Dibuka</span>
-                                        @else
-                                            <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">Ditutup</span>
-                                        @endif
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            @if(!$cat->include_jersey)
+                                                <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">Tanpa Jersey</span>
+                                            @endif
+                                            @if($cat->is_active)
+                                                <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Dibuka</span>
+                                            @else
+                                                <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">Ditutup</span>
+                                            @endif
+                                        </div>
                                     </div>
 
                                     <!-- Sales Progress Stats -->
@@ -681,12 +686,21 @@
                                             <input type="datetime-local" name="early_bird_end_date" value="{{ $cat->early_bird_end_date ? $cat->early_bird_end_date->format('Y-m-d\TH:i') : '' }}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">
                                         </div>
 
-                                        <div>
-                                            <label class="block font-bold text-slate-600 mb-0.5">Status Penjualan</label>
-                                            <select name="is_active" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">
-                                                <option value="1" {{ $cat->is_active ? 'selected' : '' }}>Aktif Dibuka</option>
-                                                <option value="0" {{ !$cat->is_active ? 'selected' : '' }}>Nonaktif / Ditutup</option>
-                                            </select>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label class="block font-bold text-slate-600 mb-0.5">Status Penjualan</label>
+                                                <select name="is_active" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+                                                    <option value="1" {{ $cat->is_active ? 'selected' : '' }}>Aktif Dibuka</option>
+                                                    <option value="0" {{ !$cat->is_active ? 'selected' : '' }}>Nonaktif / Ditutup</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block font-bold text-slate-600 mb-0.5">Paket Jersey</label>
+                                                <select name="include_jersey" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+                                                    <option value="1" {{ $cat->include_jersey ? 'selected' : '' }}>👕 Termasuk Jersey</option>
+                                                    <option value="0" {{ !$cat->include_jersey ? 'selected' : '' }}>🏷️ Tanpa Jersey</option>
+                                                </select>
+                                            </div>
                                         </div>
 
                                         <div class="pt-2 flex items-center justify-between gap-2">
@@ -966,6 +980,14 @@
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Batas Waktu Early Bird</label>
                     <input type="datetime-local" name="early_bird_end_date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Paket Jersey Kategori Ini</label>
+                    <select name="include_jersey" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-xs">
+                        <option value="1" selected>👕 Termasuk Jersey (Peserta pilih ukuran &amp; model)</option>
+                        <option value="0">🏷️ Tanpa Jersey (Form jersey disembunyikan)</option>
+                    </select>
                 </div>
 
                 <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">

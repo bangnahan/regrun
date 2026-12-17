@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property int $reserved_count
  * @property int $min_age
  * @property bool $is_active
+ * @property bool $include_jersey
  * @property int $sort_order
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -46,6 +47,7 @@ class TicketCategory extends Model
         'reserved_count',
         'min_age',
         'is_active',
+        'include_jersey',
         'sort_order',
     ];
 
@@ -58,6 +60,7 @@ class TicketCategory extends Model
         'reserved_count' => 'integer',
         'min_age' => 'integer',
         'is_active' => 'boolean',
+        'include_jersey' => 'boolean',
         'sort_order' => 'integer',
     ];
 

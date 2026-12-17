@@ -157,6 +157,7 @@ class RegistrationController extends Controller
                     ],
                     'quantity' => $qty,
                     'price' => $category->current_price,
+                    'include_jersey' => (bool) ($category->include_jersey ?? true),
                 ];
                 $totalQuantity += $qty;
             }
@@ -235,6 +236,7 @@ class RegistrationController extends Controller
         }
 
         $hasJersey = (bool) ($event->allow_jersey_options ?? true);
+        $participantNeedsJersey = $this->resolveParticipantJerseyFlags($event, $selectedTickets);
 
         // Support GET method (page refresh, back button, or direct return)
         if ($request->isMethod('get')) {
@@ -248,8 +250,8 @@ class RegistrationController extends Controller
             $longSleevePrice = (float) ($event->long_sleeve_price ?? 20000);
             $jerseySurchargeTotal = 0;
             if ($hasJersey && ($event->allow_long_sleeve ?? true)) {
-                foreach ($participantsData as $p) {
-                    if (($p['jersey_type'] ?? 'short') === 'long') {
+                foreach ($participantsData as $idx => $p) {
+                    if (($participantNeedsJersey[$idx] ?? false) && (($p['jersey_type'] ?? 'short') === 'long')) {
                         $jerseySurchargeTotal += $longSleevePrice;
                     }
                 }
@@ -284,7 +286,7 @@ class RegistrationController extends Controller
             $request->merge(['participants' => $cleaned]);
         }
 
-        $request->validate([
+        $rules = [
             'participants' => 'required|array|min:1',
             'participants.*.full_name' => 'required|string|max:120',
             'participants.*.identity_number' => 'required|string|max:50',
@@ -292,14 +294,19 @@ class RegistrationController extends Controller
             'participants.*.date_of_birth' => 'required|date',
             'participants.*.phone_number' => 'required|string|max:30',
             'participants.*.email' => 'required|email|max:150',
-            'participants.*.jersey_size_id' => $hasJersey ? 'required|exists:jersey_sizes,id' : 'nullable|exists:jersey_sizes,id',
             'participants.*.jersey_type' => 'nullable|in:short,long,singlet,none',
             'participants.*.blood_type' => 'required|string',
             'participants.*.bib_name' => 'required|string|max:12',
             'participants.*.emergency_contact_name' => 'required|string|max:100',
             'participants.*.emergency_contact_phone' => 'required|string|max:30',
             'participants.*.emergency_contact_relation' => 'required|string|max:50',
-        ], [
+        ];
+
+        foreach ($participantNeedsJersey as $idx => $needsJersey) {
+            $rules["participants.{$idx}.jersey_size_id"] = $needsJersey ? 'required|exists:jersey_sizes,id' : 'nullable|exists:jersey_sizes,id';
+        }
+
+        $request->validate($rules, [
             'participants.*.full_name.required' => 'Nama lengkap peserta wajib diisi.',
             'participants.*.identity_number.required' => 'Nomor identitas (NIK/Paspor) wajib diisi.',
             'participants.*.gender.required' => 'Pilih jenis kelamin peserta.',
@@ -327,8 +334,8 @@ class RegistrationController extends Controller
         $longSleevePrice = (float) ($event->long_sleeve_price ?? 20000);
         $jerseySurchargeTotal = 0;
         if ($hasJersey && ($event->allow_long_sleeve ?? true)) {
-            foreach ($participantsData as $p) {
-                if (($p['jersey_type'] ?? 'short') === 'long') {
+            foreach ($participantsData as $idx => $p) {
+                if (($participantNeedsJersey[$idx] ?? false) && (($p['jersey_type'] ?? 'short') === 'long')) {
                     $jerseySurchargeTotal += $longSleevePrice;
                 }
             }
@@ -385,18 +392,19 @@ class RegistrationController extends Controller
         }
 
         $hasJersey = (bool) ($event->allow_jersey_options ?? true);
+        $participantNeedsJersey = $this->resolveParticipantJerseyFlags($event, $selectedTickets);
 
         // Execute in database transaction with pessimistic locking
         try {
-            $transaction = DB::transaction(function () use ($event, $selectedTickets, $participantsData, $request, $hasJersey) {
+            $transaction = DB::transaction(function () use ($event, $selectedTickets, $participantsData, $request, $hasJersey, $participantNeedsJersey) {
                 $subtotal = 0;
 
                 // Pre-calculate ticket subtotal and jersey surcharge to check if order is free (Rp 0)
                 $longSleevePrice = (float) ($event->long_sleeve_price ?? 20000);
                 $jerseySurchargeTotal = 0;
                 if ($hasJersey && ($event->allow_long_sleeve ?? true)) {
-                    foreach ($participantsData as $p) {
-                        if (($p['jersey_type'] ?? 'short') === 'long') {
+                    foreach ($participantsData as $idx => $p) {
+                        if (($participantNeedsJersey[$idx] ?? false) && (($p['jersey_type'] ?? 'short') === 'long')) {
                             $jerseySurchargeTotal += $longSleevePrice;
                         }
                     }
@@ -492,7 +500,7 @@ class RegistrationController extends Controller
                         $jType = 'none';
                         $jSurcharge = 0;
 
-                        if ($hasJersey) {
+                        if ($hasJersey && ($participantNeedsJersey[$participantIndex] ?? false)) {
                             $jSizeId = $pData['jersey_size_id'] ?? null;
                             $allowedTypes = ['short'];
                             if ($event->allow_singlet ?? true) {
@@ -622,5 +630,37 @@ class RegistrationController extends Controller
         }
 
         return redirect()->route('order.show', ['invoice' => $transaction->invoice_number]);
+    }
+
+    /**
+     * Resolve per-participant whether jersey selection is required/enabled.
+     *
+     * @param  array<int, array<string, mixed>>  $selectedTickets
+     * @return array<int, bool>
+     */
+    private function resolveParticipantJerseyFlags(Event $event, array $selectedTickets): array
+    {
+        $eventAllowsJersey = (bool) ($event->allow_jersey_options ?? true);
+        $flags = [];
+        $index = 0;
+
+        foreach ($selectedTickets as $item) {
+            $catIncludesJersey = $item['include_jersey'] ?? null;
+            if ($catIncludesJersey === null) {
+                $catId = $item['category_id'] ?? (is_array($item['category'] ?? null) ? ($item['category']['id'] ?? null) : null);
+                $cat = $catId ? TicketCategory::find($catId) : null;
+                $catIncludesJersey = (bool) ($cat->include_jersey ?? true);
+            }
+
+            $needsJersey = $eventAllowsJersey && (bool) $catIncludesJersey;
+            $qty = (int) ($item['quantity'] ?? 0);
+
+            for ($i = 0; $i < $qty; $i++) {
+                $flags[$index] = $needsJersey;
+                $index++;
+            }
+        }
+
+        return $flags;
     }
 }

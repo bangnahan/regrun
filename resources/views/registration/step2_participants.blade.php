@@ -60,6 +60,7 @@
 
         @php $currentIndex = 0; @endphp
         @foreach($selectedTickets as $item)
+            @php $itemIncludesJersey = ($event->allow_jersey_options ?? true) && ($item['include_jersey'] ?? true); @endphp
             @for($i = 0; $i < $item['quantity']; $i++)
                 @php $pNum = $currentIndex + 1; @endphp
                 <div class="bg-white rounded-2xl p-6 border border-slate-200 mb-6 shadow-sm">
@@ -160,7 +161,7 @@
                             @enderror
                         </div>
 
-                        @if($event->allow_jersey_options ?? true)
+                        @if($itemIncludesJersey)
                             <!-- Ukuran Jersey (XS to 5XL) -->
                             <div>
                                 <label class="block font-bold text-slate-700 mb-1.5">Ukuran Jersey Event <span class="text-rose-500">*</span></label>
@@ -205,6 +206,11 @@
                                 @error('participants.'.$currentIndex.'.jersey_type')
                                     <p class="text-rose-600 text-[11px] mt-1 font-semibold">{{ $message }}</p>
                                 @enderror
+                            </div>
+                        @else
+                            <div class="md:col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-xs flex items-center gap-2">
+                                <span>🏷️</span>
+                                <span>Kategori tiket ini <strong>tidak menyertakan jersey</strong> (pendaftaran tanpa pilihan ukuran jersey).</span>
                             </div>
                         @endif
 
