@@ -27,6 +27,17 @@ class JelatixMcpAuthTest extends TestCase
         ])->assertStatus(200);
     }
 
+    public function test_non_admin_role_cannot_reach_mcp_endpoint(): void
+    {
+        $viewer = User::factory()->create();
+        $viewer->forceFill(['role' => 'viewer'])->save();
+        Passport::actingAs($viewer, ['mcp:use']);
+
+        $this->postJson('/mcp/jelatix', [
+            'jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping',
+        ])->assertForbidden();
+    }
+
     public function test_oauth_discovery_metadata_is_public(): void
     {
         $this->getJson('/.well-known/oauth-protected-resource')->assertStatus(200);
