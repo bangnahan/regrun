@@ -72,6 +72,35 @@ class PaymentStatusTransitionQuotaTest extends TestCase
         $this->assertSame(2, $category->sold_count);
     }
 
+    public function test_repeated_paid_callback_after_refund_keeps_transaction_refunded(): void
+    {
+        $this->fakeOutboundServices();
+        [$transaction, $category] = $this->createUnpaidTransactionHoldingTwoTickets();
+        $this->sendCallback($transaction, 'PAID')->assertOk();
+        $this->assertTrue($transaction->fresh()->markAsRefunded());
+
+        $this->sendCallback($transaction, 'PAID')->assertOk()->assertJson(['success' => true]);
+
+        $category->refresh();
+        $this->assertSame('REFUNDED', $transaction->fresh()->status);
+        $this->assertSame(0, $category->reserved_count);
+        $this->assertSame(0, $category->sold_count);
+    }
+
+    public function test_admin_mark_paid_on_refunded_transaction_reports_error(): void
+    {
+        $this->fakeOutboundServices();
+        [$transaction] = $this->createUnpaidTransactionHoldingTwoTickets();
+        $transaction->update(['status' => 'REFUNDED']);
+
+        $response = $this->actingAs(User::firstOrFail())
+            ->post(route('admin.transactions.mark_paid', ['invoice' => $transaction->invoice_number]));
+
+        $response->assertSessionHas('error');
+        $response->assertSessionMissing('success');
+        $this->assertSame('REFUNDED', $transaction->fresh()->status);
+    }
+
     /**
      * @return array{0: Transaction, 1: TicketCategory}
      */

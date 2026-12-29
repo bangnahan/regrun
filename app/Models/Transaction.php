@@ -144,13 +144,13 @@ class Transaction extends Model
      * callback bersamaan tidak sama-sama melihat status lama.
      *
      * @param  array<string, mixed>  $attributes  Kolom tambahan, mis. `tripay_reference`.
-     * @return bool true bila transisi terjadi; false bila sudah PAID sebelumnya.
+     * @return bool true bila transisi terjadi; false bila sudah PAID atau REFUNDED (callback ulang tidak membatalkan refund).
      */
     public function markAsPaid(array $attributes = []): bool
     {
         $transitioned = DB::transaction(function () use ($attributes): bool {
             $locked = self::whereKey($this->getKey())->lockForUpdate()->firstOrFail();
-            if ($locked->status === 'PAID') {
+            if (in_array($locked->status, ['PAID', 'REFUNDED'], true)) {
                 return false;
             }
 

@@ -128,7 +128,7 @@
                                         'name' => $trx->buyer_name,
                                         'email' => $trx->buyer_email,
                                         'phone' => $trx->buyer_phone,
-                                    ], JSON_HEX_APOS | JSON_HEX_QUOT);
+                                    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
                                 @endphp
                                 <button type="button"
                                         @click='openEditModal({!! $buyerPayload !!})'

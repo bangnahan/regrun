@@ -113,4 +113,33 @@ class AdminTransactionRefundAndEditTest extends TestCase
         $indexResponse->assertSee('Edit Pembeli');
         $indexResponse->assertSee('Refund');
     }
+
+    public function test_buyer_name_cannot_inject_script_into_edit_buyer_button(): void
+    {
+        $maliciousName = '&quot;+alert(1)+&quot;';
+        Transaction::create([
+            'event_id' => Event::firstOrFail()->id,
+            'invoice_number' => 'INV-XSS-001',
+            'tripay_merchant_ref' => 'REF-XSS-001',
+            'buyer_name' => $maliciousName,
+            'buyer_email' => 'xss@example.com',
+            'buyer_phone' => '08120000000',
+            'subtotal' => 150000,
+            'fee_amount' => 4500,
+            'grand_total' => 154500,
+            'payment_method' => 'QRIS',
+            'status' => 'PAID',
+        ]);
+
+        $response = $this->actingAs(User::firstOrFail())->get(route('admin.transactions'));
+
+        $response->assertOk();
+        $found = preg_match("/@click='openEditModal\\((.*?)\\)'/", $response->getContent(), $matches);
+        $this->assertSame(1, $found);
+
+        // Browser men-decode entity HTML di atribut sebelum Alpine mengeksekusinya.
+        $payload = json_decode(html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5), true);
+        $this->assertIsArray($payload);
+        $this->assertSame($maliciousName, $payload['name']);
+    }
 }
