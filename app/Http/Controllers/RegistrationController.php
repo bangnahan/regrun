@@ -141,6 +141,10 @@ class RegistrationController extends Controller
             if ($qty > 0) {
                 $category = TicketCategory::where('event_id', $event->id)->findOrFail($categoryId);
 
+                if (! $category->is_active) {
+                    return back()->with('error', "Maaf, penjualan tiket {$category->name} sudah ditutup.");
+                }
+
                 // Verify quota availability
                 if ($category->remaining_quota < $qty) {
                     return back()->with('error', "Maaf, sisa kuota untuk {$category->name} hanya tersisa {$category->remaining_quota} tiket.");
@@ -418,6 +422,10 @@ class RegistrationController extends Controller
                         ->where('event_id', $event->id)
                         ->lockForUpdate()
                         ->firstOrFail();
+
+                    if (! $category->is_active) {
+                        throw new \Exception("Maaf, penjualan tiket {$category->name} sudah ditutup.");
+                    }
 
                     if ($category->remaining_quota < $item['quantity']) {
                         throw new \Exception("Maaf, kuota untuk tiket {$category->name} tidak mencukupi.");

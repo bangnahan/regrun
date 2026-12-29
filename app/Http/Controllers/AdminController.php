@@ -252,6 +252,10 @@ class AdminController extends Controller
     {
         $transaction = Transaction::where('invoice_number', $invoice)->firstOrFail();
 
+        if ($transaction->status === 'REFUNDED') {
+            return back()->with('error', "Transaksi {$invoice} sudah di-refund dan tidak dapat diubah menjadi PAID.");
+        }
+
         if ($transaction->markAsPaid()) {
             $shouldAutoGenerate = $transaction->event?->auto_generate_bib ?? true;
             if ($shouldAutoGenerate) {
